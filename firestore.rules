@@ -1,4 +1,4 @@
-K2yyReoGpXgg2p8NNyer7F2Dvrules_version = '2';
+rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /empresa/agenda {
