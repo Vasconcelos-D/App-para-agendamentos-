@@ -1,17 +1,20 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Agenda Ar</title>
+<title>RIO GRANDE MASTER CLIMA</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b3b60">
 <style>
 :root{--bg:#eef4f8;--c:#fff;--f:#10283a;--m:#5a7183;--a:#0b6fa8;--on:#fff;--soft:#e0f1fa;--l:#d5e2eb;--ok:#14795a;--x:#b4303c;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#08141d;--c:#10212e;--f:#e6f1f8;--m:#93aabb;--a:#5cc8f2;--on:#04202f;--soft:#163449;--l:#223c4f;--ok:#5bd3a8;--x:#ff8b94}}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:520px;background:var(--bg);color:var(--f);font:16px/1.4 system-ui,sans-serif;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
-header{background:linear-gradient(150deg,#0b3b60,#0b7fb4);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 20px 48px;border-radius:0 0 28px 28px}
-header h1{margin:0;font-size:1.9rem;letter-spacing:-.02em;display:flex;gap:10px;align-items:center}
-header p{margin:6px 0 0;opacity:.85}
-main{padding:0 16px;margin-top:-26px}
+header{display:flex;align-items:center;gap:14px;background:linear-gradient(150deg,#0b3b60,#0b7fb4);color:#fff;padding:calc(20px + env(safe-area-inset-top)) 16px 20px;border-radius:0 0 24px 24px}
+header div{flex:1;min-width:0}
+header h1{margin:0;font-size:1.25rem;line-height:1.25}
+header p{margin:4px 0 0;font-size:.9rem;opacity:.85}
+#foto{flex:none;width:72px;height:72px;padding:0;border-radius:50%;overflow:hidden;background:#fff;color:#0b3b60;border:2px solid #fff;flex-direction:column;gap:2px;font-size:.75rem}
+#foto img{width:100%;height:100%;object-fit:cover}
+main{padding:8px 16px}
 svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 h1 svg{width:30px;height:30px}
 button,input,select,.act{font:inherit;color:var(--f);background:var(--c);border:1px solid var(--l);border-radius:12px;min-height:44px}
@@ -37,8 +40,14 @@ small{display:block;color:var(--m);margin-top:8px}
 nav{position:fixed;bottom:0;left:50%;translate:-50%;width:100%;max-width:520px;display:flex;background:var(--c);border-top:1px solid var(--l);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 nav button{flex:1;flex-direction:column;gap:2px;border:0;font-size:.8rem;color:var(--m)}
 nav .on{background:var(--soft);color:var(--a);font-weight:600}
+.r{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.r>*{padding:8px 4px;font-size:.85rem;white-space:nowrap}
+label input,label select{display:block;min-width:0;height:48px}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;text-align:left}
+label input[type=file]{height:auto}
+form>b{display:block}
 </style></head><body>
-<header><h1><span id="logo"></span>Agenda Ar</h1><p id="resumo"></p></header>
+<header><button type="button" id="foto" aria-label="Escolher foto da empresa"></button><input type="file" id="arq" accept="image/*" hidden><div><h1>RIO GRANDE MASTER CLIMA</h1><p id="resumo"></p></div></header>
 <main id="v"></main>
 <nav></nav>
 <script>
@@ -78,13 +87,14 @@ function cardAg(a){
  const c=cli(a.c);
  return `<div class="card ${a.ok?'feito':''}"><div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${linha('pin',c.e)}</div></div>
  <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${c.e?`<a class="act" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.e)}">${ic('pin')}Mapa</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
- <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('<span hidden>Excluir</span>','delAg',a.id,'del','lixo').replace('<button','<button aria-label="Excluir"')}</div></div>`;
+ <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('Excluir','delAg',a.id,'del','lixo')}</div></div>`;
 }
 function ver(v){
  aba=v;voltar=null;
  $('nav').innerHTML=[['ag','cal','Agenda'],['cl','users','Clientes'],['bk','disk','Backup']].map(([k,i,t])=>`<button data-v="${k}" class="${k===v?'on':''}">${ic(i)}${t}</button>`).join('');
  const n=db.ag.filter(a=>!a.ok&&a.d===hoje()).length;
  $('#resumo').textContent=n?`${n} ${n>1?'serviços pendentes':'serviço pendente'} hoje`:'Nenhum serviço pendente hoje';
+ $('#foto').innerHTML=String(db.foto||'').startsWith('data:image/')?`<img src="${esc(db.foto)}" alt="Foto da empresa">`:ic('plus')+'Foto';
  let h=trava?'<div class="card aviso">Não consegui ler os dados salvos. Eles não serão sobrescritos. Restaure um backup na aba Backup.</div>':'';
  if(v==='ag'){
   h+=btn('Novo agendamento','novoAg','','p','plus');
@@ -98,7 +108,7 @@ function ver(v){
   if(!db.cl.length)h+=vazio('users','Nenhum cliente cadastrado ainda.');
  }else h+=`<div class="card"><p>Os dados ficam só neste aparelho. Exporte um backup toda semana e guarde fora do celular.</p>${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
  $('#v').innerHTML=h;
- const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!valido(n))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db=n;trava=false;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
+ const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!valido(n))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db={foto:db.foto,...n};trava=false;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
 }
 const inp=(l,n,v,t='text',req='required')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${req}></label>`;
 const sel=(l,n,v,ops)=>`<label>${l}<select name="${n}">${ops.map(([k,x])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
@@ -150,7 +160,19 @@ document.onclick=e=>{
  if(a==='delCl'){if(db.ag.some(x=>x.c===id))return alert('Este cliente tem agendamentos. Exclua-os primeiro.');if(confirm('Excluir este cliente?')){const de=db.cl;db.cl=de.filter(x=>x.id!==id);if(!save())db.cl=de;ver('cl')}}
  if(a==='exp')baixar('backup-agenda.json',JSON.stringify(db),'application/json');
 };
-$('#logo').innerHTML=ic('ar');
+$('#foto').onclick=()=>$('#arq').click();
+$('#arq').onchange=e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ const img=new Image(),url=URL.createObjectURL(f);
+ img.onload=()=>{
+  const c=document.createElement('canvas'),m=Math.min(img.width,img.height);c.width=c.height=256;
+  c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,256,256);
+  URL.revokeObjectURL(url);
+  const antes=db.foto;db.foto=c.toDataURL('image/png');if(!save())db.foto=antes;ver(aba);
+ };
+ img.onerror=()=>alert('Não consegui abrir essa imagem.');
+ img.src=url;
+};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 ver('ag');
 </script></body></html>
