@@ -1,62 +1,140 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Agenda Ar</title>
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0369a1">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b3b60">
 <style>
-:root{--bg:#f2f6f9;--c:#fff;--f:#14232e;--a:#0369a1;--on:#fff;--l:#cbd8e1;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0e161c;--c:#18232c;--f:#e8eef2;--a:#38bdf8;--on:#06202e;--l:#2a3945}}
-*{box-sizing:border-box}body{margin:0 auto;max-width:480px;padding:16px;background:var(--bg);color:var(--f);font:16px system-ui,sans-serif}
-button,input,select{font:inherit;color:var(--f);background:var(--c);border:1px solid var(--l);border-radius:10px;padding:11px;width:100%;margin:4px 0}
-.on,.p{background:var(--a);color:var(--on)}nav,.r{display:flex;gap:6px}
-.card{background:var(--c);border-left:4px solid var(--a);border-radius:8px;padding:12px;margin:10px 0}a{color:var(--a);margin-right:16px}
+:root{--bg:#eef4f8;--c:#fff;--f:#10283a;--m:#5a7183;--a:#0b6fa8;--on:#fff;--soft:#e0f1fa;--l:#d5e2eb;--ok:#14795a;--x:#b4303c;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#08141d;--c:#10212e;--f:#e6f1f8;--m:#93aabb;--a:#5cc8f2;--on:#04202f;--soft:#163449;--l:#223c4f;--ok:#5bd3a8;--x:#ff8b94}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:520px;background:var(--bg);color:var(--f);font:16px/1.4 system-ui,sans-serif;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+header{background:linear-gradient(150deg,#0b3b60,#0b7fb4);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 20px 48px;border-radius:0 0 28px 28px}
+header h1{margin:0;font-size:1.9rem;letter-spacing:-.02em;display:flex;gap:10px;align-items:center}
+header p{margin:6px 0 0;opacity:.85}
+main{padding:0 16px;margin-top:-26px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h1 svg{width:30px;height:30px}
+button,input,select,.act{font:inherit;color:var(--f);background:var(--c);border:1px solid var(--l);border-radius:12px;min-height:44px}
+button,.act{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;padding:8px 12px;text-decoration:none}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.p{width:100%;background:var(--a);border-color:var(--a);color:var(--on);font-weight:600;min-height:52px;box-shadow:0 8px 20px #0b6fa840}
+h2{font-size:1rem;margin:24px 4px 8px;color:var(--m)}
+.card{background:var(--c);border-radius:20px;padding:16px;margin:10px 0;border:1px solid var(--l)}
+.top{display:flex;gap:14px;align-items:flex-start}
+.hora{background:var(--soft);color:var(--a);border-radius:14px;padding:10px 0;width:70px;text-align:center;font:700 1.15rem system-ui;font-variant-numeric:tabular-nums}
+.info{flex:1;min-width:0;overflow-wrap:anywhere}.info b{font-size:1.05rem}
+.linha{display:flex;gap:6px;color:var(--m);font-size:.92rem;margin-top:4px}.linha svg{width:16px;height:16px;margin-top:2px}
+.tag{display:flex;gap:6px;align-items:center;color:var(--a);font-size:.9rem}.tag svg{width:16px;height:16px}
+.feito .hora,.feito .tag{color:var(--ok)}
+.r{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.r>*{flex:1;font-size:.9rem}
+.del{flex:0;color:var(--x)}
+.vazio{text-align:center;color:var(--m);padding:36px 12px}.vazio svg{width:52px;height:52px;color:var(--a)}
+label{display:block;margin:12px 0;font-weight:600;font-size:.9rem}
+label input,label select{width:100%;padding:10px 12px;margin-top:4px;font-weight:400}
+form button{width:100%;margin-top:8px}
+small{display:block;color:var(--m);margin-top:8px}
+.aviso{border-color:var(--x);color:var(--x)}
+nav{position:fixed;bottom:0;left:50%;translate:-50%;width:100%;max-width:520px;display:flex;background:var(--c);border-top:1px solid var(--l);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;flex-direction:column;gap:2px;border:0;font-size:.8rem;color:var(--m)}
+nav .on{background:var(--soft);color:var(--a);font-weight:600}
 </style></head><body>
-<h1>Agenda Ar</h1>
-<nav><button data-v="ag">Agenda</button><button data-v="cl">Clientes</button><button data-v="bk">Backup</button></nav>
-<div id="v"></div>
+<header><h1><span id="logo"></span>Agenda Ar</h1><p id="resumo"></p></header>
+<main id="v"></main>
+<nav></nav>
 <script>
-let db={cl:[],ag:[]},aba='ag';
-try{db=JSON.parse(localStorage.getItem('agendaAr'))||db}catch(e){alert('Não consegui ler os dados salvos.')}
+const P={
+ar:'<path d="M12 2v20M3.3 7l17.4 10M20.700 7 3.3 17M9 3.500l3 2.500 3-2.500M9 20.500l3-2.500 3 2.500"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+users:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c3 .7 4 3 4 6"/>',
+disk:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+tel:'<path d="M5 3h4l2 5-3 2c1.500 3 3 4.500 6 6l2-3 5 2v4c0 1-1 2-2 2C10 21 3 14 3 5c0-1 1-2 2-2z"/>',
+pin:'<path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.500"/>',
+sino:'<path d="M6 17V10a6 6 0 0112 0v7l2 1H4zM10 21h4"/>',
+ok:'<path d="M4 12l5 5L20 6"/>',
+volta:'<path d="M9 7L4 12l5 5M4 12h10a6 6 0 016 6"/>',
+edit:'<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>',
+lixo:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+chave:'<path d="M14 7a4 4 0 015-4l-3 3 2 2 3-3a4 4 0 01-5 5L8 19a2 2 0 01-3-3z"/>',
+gota:'<path d="M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const SERV={'Limpeza':'gota','Instalação':'plus','Manutenção':'chave','Conserto':'chave'};
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const esc=t=>String(t??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-function save(){try{localStorage.setItem('agendaAr',JSON.stringify(db))}catch(e){alert('Não foi possível salvar.')}}
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const valido=n=>n&&Array.isArray(n.cl)&&Array.isArray(n.ag)&&n.cl.every(c=>c&&c.id)&&n.ag.every(a=>a&&a.id&&/^\d{4}-\d\d-\d\d$/.test(a.d)&&/^\d\d:\d\d/.test(a.h));
+let db={cl:[],ag:[]},aba='ag',trava=false,voltar=null;
+try{const s=localStorage.getItem('agendaAr');if(s){const n=JSON.parse(s);if(!valido(n))throw 0;db=n}}catch(e){trava=true}
+function save(){
+ if(trava){alert('Nada foi salvo, para não apagar os dados antigos. Restaure um backup.');return false}
+ try{localStorage.setItem('agendaAr',JSON.stringify(db));return true}catch(e){alert('Não foi possível salvar.');return false}
+}
 const cli=id=>db.cl.find(c=>c.id===id)||{n:'Cliente removido',t:'',e:''};
+const hoje=()=>new Date().toLocaleDateString('en-CA');
+const btn=(t,a,id='',c='',i='')=>`<button type="button" class="${c}" data-a="${a}" data-id="${esc(id)}">${i?ic(i):''}${t}</button>`;
+const linha=(i,t)=>t?`<div class="linha">${ic(i)}<span>${esc(t)}</span></div>`:'';
+const vazio=(i,t)=>`<div class="vazio">${ic(i)}<p>${t}</p></div>`;
+const dia=d=>{if(d===hoje())return'Hoje';const s=new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return s[0].toUpperCase()+s.slice(1)};
+function cardAg(a){
+ const c=cli(a.c);
+ return `<div class="card ${a.ok?'feito':''}"><div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${linha('pin',c.e)}</div></div>
+ <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${c.e?`<a class="act" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.e)}">${ic('pin')}Mapa</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
+ <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('<span hidden>Excluir</span>','delAg',a.id,'del','lixo').replace('<button','<button aria-label="Excluir"')}</div></div>`;
+}
+function ver(v){
+ aba=v;voltar=null;
+ $('nav').innerHTML=[['ag','cal','Agenda'],['cl','users','Clientes'],['bk','disk','Backup']].map(([k,i,t])=>`<button data-v="${k}" class="${k===v?'on':''}">${ic(i)}${t}</button>`).join('');
+ const n=db.ag.filter(a=>!a.ok&&a.d===hoje()).length;
+ $('#resumo').textContent=n?`${n} ${n>1?'serviços pendentes':'serviço pendente'} hoje`:'Nenhum serviço pendente hoje';
+ let h=trava?'<div class="card aviso">Não consegui ler os dados salvos. Eles não serão sobrescritos. Restaure um backup na aba Backup.</div>':'';
+ if(v==='ag'){
+  h+=btn('Novo agendamento','novoAg','','p','plus');
+  const l=[...db.ag].sort((a,b)=>(!!a.ok-!!b.ok)||(a.d+a.h).localeCompare(b.d+b.h));
+  let g='';
+  for(const a of l){const t=a.ok?'Concluídos':dia(a.d);if(t!==g)h+=`<h2>${g=t}</h2>`;h+=cardAg(a)}
+  if(l.some(a=>!a.ok))h+='<small>Se remarcar ou excluir um serviço, ajuste também o lembrete no calendário do celular.</small>';
+  if(!l.length)h+=vazio('cal','Sua agenda está livre. Crie o primeiro agendamento.');
+ }else if(v==='cl'){
+  h+=btn('Novo cliente','edCl','','p','plus')+db.cl.map(c=>`<div class="card"><div class="info"><b>${esc(c.n)}</b>${linha('tel',c.t)}${linha('pin',c.e)}${linha('ar',c.ap)}</div><div class="r">${btn('Editar','edCl',c.id,'','edit')}${btn('Excluir','delCl',c.id,'del','lixo')}</div></div>`).join('');
+  if(!db.cl.length)h+=vazio('users','Nenhum cliente cadastrado ainda.');
+ }else h+=`<div class="card"><p>Os dados ficam só neste aparelho. Exporte um backup toda semana e guarde fora do celular.</p>${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
+ $('#v').innerHTML=h;
+ const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!valido(n))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db=n;trava=false;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
+}
 const inp=(l,n,v,t='text',req='required')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${req}></label>`;
 const sel=(l,n,v,ops)=>`<label>${l}<select name="${n}">${ops.map(([k,x])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
-const btn=(t,act,id,c='')=>`<button type="button" class="${c}" data-a="${act}" data-id="${id}">${t}</button>`;
-function ver(v){
- aba=v;document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===v?'on':'');
- let h='';
- if(v==='ag'){
-  h=btn('+ Novo agendamento','novoAg','','p')+[...db.ag].sort((a,b)=>(a.ok-b.ok)||(a.d+a.h).localeCompare(b.d+b.h)).map(a=>{const c=cli(a.c);return `<div class="card"><b>${a.d.split('-').reverse().join('/')} às ${a.h}, ${a.s}</b>${a.ok?' ✅':''}<div>${esc(c.n)}<br>${esc(c.e)}</div>${c.t?`<a href="tel:${esc(c.t)}">Ligar</a>`:''}${c.e?`<a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.e)}">Mapa</a>`:''}${a.ok?'':btn('⏰ Criar lembrete','lem',a.id)}<div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id)}${btn('Editar','edAg',a.id)}${btn('Excluir','delAg',a.id)}</div></div>`}).join('');
- }else if(v==='cl'){
-  h=btn('+ Novo cliente','edCl','','p')+db.cl.map(c=>`<div class="card"><b>${esc(c.n)}</b><div>${esc(c.t)}<br>${esc(c.e)}<br>${esc(c.ap)}</div><div class="r">${btn('Editar','edCl',c.id)}${btn('Excluir','delCl',c.id)}</div></div>`).join('');
- }else h='<p>Os dados ficam só neste aparelho. Exporte um backup toda semana e guarde fora do celular.</p>'+btn('Exportar backup','exp','','p')+'<label>Restaurar backup<input type="file" id="imp" accept=".json"></label>';
- $('#v').innerHTML=h;
- const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!Array.isArray(n.cl)||!Array.isArray(n.ag))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db=n;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
-}
-function form(html,ok){
- $('#v').innerHTML=`<form>${html}<button class="p">Salvar</button>${btn('Cancelar','volta','')}</form>`;
+function form(titulo,html,ok){
+ $('#v').innerHTML=`<form class="card"><b>${titulo}</b>${html}<button class="p">Salvar</button>${btn('Cancelar','volta')}</form>`;
  $('form').onsubmit=e=>{e.preventDefault();ok(Object.fromEntries(new FormData(e.target)))};
+ scrollTo(0,0);
 }
-function upsert(list,x){const i=list.findIndex(y=>y.id===x.id);i<0?list.push(x):list[i]=x;save()}
+function upsert(list,x){const i=list.findIndex(y=>y.id===x.id),antes=list[i];i<0?list.push(x):list[i]=x;if(save())return true;i<0?list.pop():list[i]=antes;return false}
 function formCl(c={},depois){
- form(inp('Nome','n',c.n)+inp('Telefone','t',c.t,'tel','')+inp('Endereço','e',c.e)+inp('Aparelhos (marca, BTUs, local)','ap',c.ap,'text',''),x=>{x.id=c.id||uid();upsert(db.cl,x);depois?depois(x.id):ver('cl')});
+ form(c.id?'Editar cliente':'Novo cliente',inp('Nome','n',c.n)+inp('Telefone','t',c.t,'tel','')+inp('Endereço','e',c.e)+inp('Aparelhos (marca, BTUs, local)','ap',c.ap,'text',''),x=>{x.id=c.id||uid();if(upsert(db.cl,x))depois?depois(x.id):ver('cl')});
+}
+const min=h=>+h.slice(0,2)*60+ +h.slice(3,5);
+// Novo cliente sem perder o que já foi preenchido no agendamento
+function clienteNoMeio(a){
+ const de=voltar;
+ formCl({},id=>formAg({...a,c:id}));
+ voltar=db.cl.length?()=>formAg(a):de;
 }
 function formAg(a={}){
- if(!db.cl.length)return formCl({},id=>formAg({c:id}));
- form(sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('+ Cadastrar outro cliente','clAg','')+sel('Serviço','s',a.s,['Limpeza','Instalação','Manutenção','Conserto'].map(s=>[s,s]))+inp('Data','d',a.d||new Date().toLocaleDateString('en-CA'),'date')+inp('Hora','h',a.h,'time'),x=>{
+ voltar=null;
+ if(!db.cl.length)return formCl({},id=>formAg({...a,c:id}));
+ form(a.id?'Editar agendamento':'Novo agendamento',sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('Cadastrar outro cliente','clAg','','','plus')+sel('Serviço','s',a.s,Object.keys(SERV).map(s=>[s,s]))+inp('Data','d',a.d||hoje(),'date')+inp('Hora','h',a.h,'time'),x=>{
   x.id=a.id||uid();x.ok=a.ok||false;
-  if(db.ag.some(o=>o.id!==x.id&&o.d===x.d&&o.h===x.h))return alert('Já existe um serviço nesse horário.');
-  upsert(db.ag,x);ver('ag');
+  if(!x.ok&&db.ag.some(o=>o.id!==x.id&&!o.ok&&o.d===x.d&&Math.abs(min(o.h)-min(x.h))<60))return alert('Já existe um serviço a menos de 1 hora desse horário.');
+  if(upsert(db.ag,x))ver('ag');
  });
+ $('[data-a=clAg]').dataset.id=a.id||'';
+ $('[data-a=clAg]').onclick=e=>{e.stopPropagation();clienteNoMeio({...a,...Object.fromEntries(new FormData($('form')))})};
 }
+function baixar(nome,texto,tipo){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([texto],{type:tipo}));l.download=nome;l.click()}
 function lembrete(a){
  const c=cli(a.c),z=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,'');
  const i=new Date(a.d+'T'+a.h),f=new Date(+i+36e5);
- const t=x=>String(x).replace(/[\\;,]/g,'\\$&').replace(/\n/g,'\\n');
- const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AgendaAr//PT','BEGIN:VEVENT','UID:'+a.id+'@agendaar','DTSTAMP:'+z(new Date()),'DTSTART:'+z(i),'DTEND:'+z(f),'SUMMARY:'+t(a.s+' - '+c.n),'LOCATION:'+t(c.e),'DESCRIPTION:'+t(c.t),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Atendimento em 1 hora','TRIGGER:-PT1H','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
- const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));l.download='lembrete.ics';l.click();
+ const t=x=>String(x??'').replace(/[\\;,]/g,'\\$&').replace(/\n/g,'\\n');
+ baixar('lembrete.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AgendaAr//PT','BEGIN:VEVENT','UID:'+a.id+'@agendaar','DTSTAMP:'+z(new Date()),'DTSTART:'+z(i),'DTEND:'+z(f),'SUMMARY:'+t(a.s+' - '+c.n),'LOCATION:'+t(c.e),'DESCRIPTION:'+t(c.t),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Atendimento em 1 hora','TRIGGER:-PT1H','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n'),'text/calendar');
 }
 document.onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -65,14 +143,14 @@ document.onclick=e=>{
  if(a==='lem')lembrete(g);
  if(a==='novoAg')formAg();
  if(a==='edAg')formAg(g);
- if(a==='clAg')formCl({},n=>formAg({c:n}));
  if(a==='edCl')formCl(db.cl.find(x=>x.id===id));
- if(a==='volta')ver(aba);
- if(a==='ok'){g.ok=!g.ok;save();ver('ag')}
- if(a==='delAg'&&confirm('Excluir este agendamento?')){db.ag=db.ag.filter(x=>x.id!==id);save();ver('ag')}
- if(a==='delCl'){if(db.ag.some(x=>x.c===id))return alert('Este cliente tem agendamentos. Exclua-os primeiro.');if(confirm('Excluir este cliente?')){db.cl=db.cl.filter(x=>x.id!==id);save();ver('cl')}}
- if(a==='exp'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));l.download='backup-agenda.json';l.click()}
+ if(a==='volta')voltar?voltar():ver(aba);
+ if(a==='ok'){g.ok=!g.ok;if(!save())g.ok=!g.ok;ver('ag')}
+ if(a==='delAg'&&confirm('Excluir este agendamento?')){const de=db.ag;db.ag=de.filter(x=>x.id!==id);if(!save())db.ag=de;ver('ag')}
+ if(a==='delCl'){if(db.ag.some(x=>x.c===id))return alert('Este cliente tem agendamentos. Exclua-os primeiro.');if(confirm('Excluir este cliente?')){const de=db.cl;db.cl=de.filter(x=>x.id!==id);if(!save())db.cl=de;ver('cl')}}
+ if(a==='exp')baixar('backup-agenda.json',JSON.stringify(db),'application/json');
 };
+$('#logo').innerHTML=ic('ar');
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 ver('ag');
 </script></body></html>
