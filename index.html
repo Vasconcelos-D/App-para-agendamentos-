@@ -118,7 +118,7 @@ const inp=(l,n,v,t='text',req='required')=>`<label>${l}<input name="${n}" type="
 const sel=(l,n,v,ops)=>`<label>${l}<select name="${n}">${ops.map(([k,x])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
 function form(titulo,html,ok){
  $('#v').innerHTML=`<form class="card"><b>${titulo}</b>${html}<button class="p">Salvar</button>${btn('Cancelar','volta')}</form>`;
- $('form').onsubmit=e=>{e.preventDefault();ok(Object.fromEntries(new FormData(e.target)))};
+ $('#v form').onsubmit=e=>{e.preventDefault();ok(Object.fromEntries(new FormData(e.target)))};
  scrollTo(0,0);
 }
 function upsert(list,x){const i=list.findIndex(y=>y.id===x.id),antes=list[i];i<0?list.push(x):list[i]=x;if(save())return true;i<0?list.pop():list[i]=antes;return false}
@@ -141,7 +141,7 @@ function formAg(a={}){
   if(upsert(db.ag,x))ver('ag');
  });
  $('[data-a=clAg]').dataset.id=a.id||'';
- $('[data-a=clAg]').onclick=e=>{e.stopPropagation();clienteNoMeio({...a,...Object.fromEntries(new FormData($('form')))})};
+ $('[data-a=clAg]').onclick=e=>{e.stopPropagation();clienteNoMeio({...a,...Object.fromEntries(new FormData($('#v form')))})};
 }
 function baixar(nome,texto,tipo){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([texto],{type:tipo}));l.download=nome;l.click()}
 function lembrete(a){

@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /empresa/agenda {
       allow read, write: if request.auth != null
-        && request.auth.uid in ['K2yyReoGpXgg2p8NNyer7F2DvC33'];
+        && request.auth.uid in ['COLE_AQUI_O_UID'];
     }
   }
 }
