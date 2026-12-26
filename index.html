@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agenda Ar</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0369a1">
+<style>
+:root{--bg:#f2f6f9;--c:#fff;--f:#14232e;--a:#0369a1;--on:#fff;--l:#cbd8e1;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0e161c;--c:#18232c;--f:#e8eef2;--a:#38bdf8;--on:#06202e;--l:#2a3945}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:480px;padding:16px;background:var(--bg);color:var(--f);font:16px system-ui,sans-serif}
+button,input,select{font:inherit;color:var(--f);background:var(--c);border:1px solid var(--l);border-radius:10px;padding:11px;width:100%;margin:4px 0}
+.on,.p{background:var(--a);color:var(--on)}nav,.r{display:flex;gap:6px}
+.card{background:var(--c);border-left:4px solid var(--a);border-radius:8px;padding:12px;margin:10px 0}a{color:var(--a);margin-right:16px}
+</style></head><body>
+<h1>Agenda Ar</h1>
+<nav><button data-v="ag">Agenda</button><button data-v="cl">Clientes</button><button data-v="bk">Backup</button></nav>
+<div id="v"></div>
+<script>
+let db={cl:[],ag:[]},aba='ag';
+try{db=JSON.parse(localStorage.getItem('agendaAr'))||db}catch(e){alert('Não consegui ler os dados salvos.')}
+const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function save(){try{localStorage.setItem('agendaAr',JSON.stringify(db))}catch(e){alert('Não foi possível salvar.')}}
+const cli=id=>db.cl.find(c=>c.id===id)||{n:'Cliente removido',t:'',e:''};
+const inp=(l,n,v,t='text',req='required')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${req}></label>`;
+const sel=(l,n,v,ops)=>`<label>${l}<select name="${n}">${ops.map(([k,x])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
+const btn=(t,act,id,c='')=>`<button type="button" class="${c}" data-a="${act}" data-id="${id}">${t}</button>`;
+function ver(v){
+ aba=v;document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===v?'on':'');
+ let h='';
+ if(v==='ag'){
+  h=btn('+ Novo agendamento','novoAg','','p')+[...db.ag].sort((a,b)=>(a.ok-b.ok)||(a.d+a.h).localeCompare(b.d+b.h)).map(a=>{const c=cli(a.c);return `<div class="card"><b>${a.d.split('-').reverse().join('/')} às ${a.h}, ${a.s}</b>${a.ok?' ✅':''}<div>${esc(c.n)}<br>${esc(c.e)}</div>${c.t?`<a href="tel:${esc(c.t)}">Ligar</a>`:''}${c.e?`<a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.e)}">Mapa</a>`:''}${a.ok?'':btn('⏰ Criar lembrete','lem',a.id)}<div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id)}${btn('Editar','edAg',a.id)}${btn('Excluir','delAg',a.id)}</div></div>`}).join('');
+ }else if(v==='cl'){
+  h=btn('+ Novo cliente','edCl','','p')+db.cl.map(c=>`<div class="card"><b>${esc(c.n)}</b><div>${esc(c.t)}<br>${esc(c.e)}<br>${esc(c.ap)}</div><div class="r">${btn('Editar','edCl',c.id)}${btn('Excluir','delCl',c.id)}</div></div>`).join('');
+ }else h='<p>Os dados ficam só neste aparelho. Exporte um backup toda semana e guarde fora do celular.</p>'+btn('Exportar backup','exp','','p')+'<label>Restaurar backup<input type="file" id="imp" accept=".json"></label>';
+ $('#v').innerHTML=h;
+ const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!Array.isArray(n.cl)||!Array.isArray(n.ag))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db=n;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
+}
+function form(html,ok){
+ $('#v').innerHTML=`<form>${html}<button class="p">Salvar</button>${btn('Cancelar','volta','')}</form>`;
+ $('form').onsubmit=e=>{e.preventDefault();ok(Object.fromEntries(new FormData(e.target)))};
+}
+function upsert(list,x){const i=list.findIndex(y=>y.id===x.id);i<0?list.push(x):list[i]=x;save()}
+function formCl(c={},depois){
+ form(inp('Nome','n',c.n)+inp('Telefone','t',c.t,'tel','')+inp('Endereço','e',c.e)+inp('Aparelhos (marca, BTUs, local)','ap',c.ap,'text',''),x=>{x.id=c.id||uid();upsert(db.cl,x);depois?depois(x.id):ver('cl')});
+}
+function formAg(a={}){
+ if(!db.cl.length)return formCl({},id=>formAg({c:id}));
+ form(sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('+ Cadastrar outro cliente','clAg','')+sel('Serviço','s',a.s,['Limpeza','Instalação','Manutenção','Conserto'].map(s=>[s,s]))+inp('Data','d',a.d||new Date().toLocaleDateString('en-CA'),'date')+inp('Hora','h',a.h,'time'),x=>{
+  x.id=a.id||uid();x.ok=a.ok||false;
+  if(db.ag.some(o=>o.id!==x.id&&o.d===x.d&&o.h===x.h))return alert('Já existe um serviço nesse horário.');
+  upsert(db.ag,x);ver('ag');
+ });
+}
+function lembrete(a){
+ const c=cli(a.c),z=d=>d.toISOString().replace(/[-:]|\.\d{3}/g,'');
+ const i=new Date(a.d+'T'+a.h),f=new Date(+i+36e5);
+ const t=x=>String(x).replace(/[\\;,]/g,'\\$&').replace(/\n/g,'\\n');
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AgendaAr//PT','BEGIN:VEVENT','UID:'+a.id+'@agendaar','DTSTAMP:'+z(new Date()),'DTSTART:'+z(i),'DTEND:'+z(f),'SUMMARY:'+t(a.s+' - '+c.n),'LOCATION:'+t(c.e),'DESCRIPTION:'+t(c.t),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Atendimento em 1 hora','TRIGGER:-PT1H','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));l.download='lembrete.ics';l.click();
+}
+document.onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const {v,a,id}=b.dataset;if(v)return ver(v);
+ const g=db.ag.find(x=>x.id===id);
+ if(a==='lem')lembrete(g);
+ if(a==='novoAg')formAg();
+ if(a==='edAg')formAg(g);
+ if(a==='clAg')formCl({},n=>formAg({c:n}));
+ if(a==='edCl')formCl(db.cl.find(x=>x.id===id));
+ if(a==='volta')ver(aba);
+ if(a==='ok'){g.ok=!g.ok;save();ver('ag')}
+ if(a==='delAg'&&confirm('Excluir este agendamento?')){db.ag=db.ag.filter(x=>x.id!==id);save();ver('ag')}
+ if(a==='delCl'){if(db.ag.some(x=>x.c===id))return alert('Este cliente tem agendamentos. Exclua-os primeiro.');if(confirm('Excluir este cliente?')){db.cl=db.cl.filter(x=>x.id!==id);save();ver('cl')}}
+ if(a==='exp'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));l.download='backup-agenda.json';l.click()}
+};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+ver('ag');
+</script></body></html>
