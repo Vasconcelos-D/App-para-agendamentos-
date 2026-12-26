@@ -1,1 +1,9 @@
-K2yyReoGpXgg2p8NNyer7F2DvC33
+K2yyReoGpXgg2p8NNyer7F2Dvrules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /empresa/agenda {
+      allow read, write: if request.auth != null
+        && request.auth.uid in ['K2yyReoGpXgg2p8NNyer7F2DvC33'];
+    }
+  }
+}
