@@ -46,7 +46,11 @@ label input,label select{display:block;min-width:0;height:48px}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;text-align:left}
 label input[type=file]{height:auto}
 form>b{display:block}
+#login{position:fixed;inset:0;z-index:9;background:var(--bg);display:grid;place-content:center;padding:24px}
+#login[hidden]{display:none}
+#login form{width:min(360px,85vw)}
 </style></head><body>
+<div id="login"><form class="card"><b>Entrar</b><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="senha" type="password" required autocomplete="current-password"></label><button class="p">Entrar</button><small id="msg">Conectando…</small></form></div>
 <header><button type="button" id="foto" aria-label="Escolher foto da empresa"></button><input type="file" id="arq" accept="image/*" hidden><div><h1>RIO GRANDE MASTER CLIMA</h1><p id="resumo"></p></div></header>
 <main id="v"></main>
 <nav></nav>
@@ -75,7 +79,7 @@ let db={cl:[],ag:[]},aba='ag',trava=false,voltar=null;
 try{const s=localStorage.getItem('agendaAr');if(s){const n=JSON.parse(s);if(!valido(n))throw 0;db=n}}catch(e){trava=true}
 function save(){
  if(trava){alert('Nada foi salvo, para não apagar os dados antigos. Restaure um backup.');return false}
- try{localStorage.setItem('agendaAr',JSON.stringify(db));return true}catch(e){alert('Não foi possível salvar.');return false}
+ try{localStorage.setItem('agendaAr',JSON.stringify(db));window.nuvemSalvar?.();return true}catch(e){alert('Não foi possível salvar.');return false}
 }
 const cli=id=>db.cl.find(c=>c.id===id)||{n:'Cliente removido',t:'',e:''};
 const hoje=()=>new Date().toLocaleDateString('en-CA');
@@ -106,7 +110,7 @@ function ver(v){
  }else if(v==='cl'){
   h+=btn('Novo cliente','edCl','','p','plus')+db.cl.map(c=>`<div class="card"><div class="info"><b>${esc(c.n)}</b>${linha('tel',c.t)}${linha('pin',c.e)}${linha('ar',c.ap)}</div><div class="r">${btn('Editar','edCl',c.id,'','edit')}${btn('Excluir','delCl',c.id,'del','lixo')}</div></div>`).join('');
   if(!db.cl.length)h+=vazio('users','Nenhum cliente cadastrado ainda.');
- }else h+=`<div class="card"><p>Os dados ficam só neste aparelho. Exporte um backup toda semana e guarde fora do celular.</p>${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
+ }else h+=`<div class="card"><p>Os dados são sincronizados com a nuvem. Mesmo assim, exporte um backup de vez em quando.</p>${btn('Sair da conta','sair')}${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
  $('#v').innerHTML=h;
  const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!valido(n))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db={foto:db.foto,...n};trava=false;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
 }
@@ -175,4 +179,69 @@ $('#arq').onchange=e=>{
 };
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 ver('ag');
-</script></body></html>
+</script><script type="module">
+const V='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+const tela=document.querySelector('#login'),msg=document.querySelector('#msg');
+try{
+const [{initializeApp},A,F]=await Promise.all([import(V+'app.js'),import(V+'auth.js'),import(V+'firestore.js')]);
+const app=initializeApp({
+ apiKey:"AIzaSyBS7sfal9BHcn-aq4aNmirU5IO213R0bNE",
+ authDomain:"rg-master-clima.firebaseapp.com",
+ projectId:"rg-master-clima",
+ storageBucket:"rg-master-clima.firebasestorage.app",
+ messagingSenderId:"243703397656",
+ appId:"1:243703397656:web:cb5de3764a21a7bb2ff26d"
+});
+const auth=A.getAuth(app);
+const fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+const ref=F.doc(fs,'empresa','agenda');
+let base=null,parar=null;
+const mapa=l=>Object.fromEntries(l.map(x=>[x.id,x]));
+const copia=o=>JSON.parse(JSON.stringify(o));
+const erro=e=>alert(e.code==='permission-denied'?'Sem permissão. Confira as regras do Firestore e o UID.':'Erro ao sincronizar: '+e.message);
+window.nuvemSalvar=()=>{
+ if(!base)return;
+ const novo=copia({cl:mapa(db.cl),ag:mapa(db.ag),foto:db.foto||''}),m=[];
+ for(const k of ['cl','ag'])for(const id of new Set([...Object.keys(base[k]),...Object.keys(novo[k])]))
+  if(JSON.stringify(base[k][id])!==JSON.stringify(novo[k][id]))m.push(new F.FieldPath(k,id),novo[k][id]??F.deleteField());
+ if(base.foto!==novo.foto)m.push(new F.FieldPath('foto'),novo.foto);
+ base=novo;
+ if(m.length)F.updateDoc(ref,...m).catch(erro);
+};
+function receber(snap){
+ // só decide o primeiro envio depois de ouvir o servidor
+ if(!snap.exists()&&snap.metadata.fromCache){msg.textContent='Aguardando internet para a primeira sincronização…';return}
+ const primeira=!base,r=snap.data()||{};
+ const nuvem=copia({cl:r.cl||{},ag:r.ag||{},foto:r.foto||''});
+ let enviar=false;
+ if(primeira&&!localStorage.getItem('agendaNuvem')){
+  if(!trava&&(db.cl.length||db.ag.length)&&confirm('Enviar os dados salvos neste aparelho para a nuvem?')){
+   enviar=true;
+  }
+  const antigo=localStorage.getItem('agendaAr');
+  if(antigo)localStorage.setItem('agendaAr_antes_da_nuvem',antigo);
+ }
+ const junto=enviar?{cl:{...mapa(db.cl),...nuvem.cl},ag:{...mapa(db.ag),...nuvem.ag},foto:nuvem.foto||db.foto||''}:nuvem;
+ if(!snap.exists())F.setDoc(ref,nuvem,{merge:true}).catch(erro);
+ base=nuvem;
+ db={cl:Object.values(junto.cl).sort((a,b)=>String(a.n).localeCompare(String(b.n),'pt-BR')),ag:Object.values(junto.ag),foto:junto.foto};
+ trava=false;
+ save();
+ localStorage.setItem('agendaNuvem','1');
+ tela.hidden=true;
+ if(!document.querySelector('#v form'))ver(aba);
+}
+A.onAuthStateChanged(auth,u=>{
+ parar?.();parar=null;base=null;tela.hidden=false;
+ if(!u){msg.textContent='Use o usuário cadastrado no Firebase.';return}
+ msg.textContent='Sincronizando…';
+ parar=F.onSnapshot(ref,{includeMetadataChanges:true},receber,e=>{msg.textContent='Não foi possível acessar os dados.';erro(e);A.signOut(auth)});
+});
+tela.querySelector('form').onsubmit=e=>{
+ e.preventDefault();const d=new FormData(e.target);msg.textContent='Entrando…';
+ A.signInWithEmailAndPassword(auth,d.get('email'),d.get('senha')).catch(x=>msg.textContent='Não entrou: '+x.code);
+};
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=sair]'))A.signOut(auth)});
+}catch(e){msg.textContent='Falha ao carregar o Firebase. Verifique a internet e recarregue.';console.error(e)}
+</script>
+</body></html>
