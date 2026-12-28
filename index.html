@@ -78,6 +78,9 @@ nav .on{background:none}
 body:has(#v form) #fab,body:has(#imp) #fab,body:has(#login:not([hidden])) #fab{display:none}
 main{padding-bottom:72px}
 label textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-weight:400;color:var(--f);background:var(--c);border:1px solid var(--l);border-radius:12px;resize:vertical}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.num>b{display:block;font-size:2rem;color:#0b6ea8}
+.item{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--l)}
 </style></head><body>
 <div id="login"><form class="card"><b>Entrar</b><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="senha" type="password" required autocomplete="current-password"></label><button type="button" class="ver" aria-pressed="false" onclick="const i=this.form.senha,v=i.type==='password';i.type=v?'text':'password';this.textContent=v?'Ocultar senha':'Mostrar senha';this.setAttribute('aria-pressed',v)">Mostrar senha</button><button class="p">Entrar</button><small style="text-align:center">Versão 10</small><small id="msg">Conectando…</small></form></div>
 <header><button type="button" id="foto" aria-label="Escolher foto da empresa"></button><input type="file" id="arq" accept="image/*" hidden><div><h1>RIO GRANDE MASTER CLIMA</h1><p id="resumo"></p></div></header>
@@ -86,6 +89,7 @@ label textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;font:in
 <details id="fab"><summary aria-label="Adicionar">+</summary><div><button type="button" data-a="novoAg" data-id="">Novo agendamento</button><button type="button" data-a="edCl" data-id="">Novo cliente</button></div></details>
 <script>
 const P={
+painel:'<path d="M4 20h16M7 17v-5M12 17V5M17 17V9"/>',
 zap:'<path d="M4 20l1.5-4.5A8 8 0 1 1 8.500 18.500zM8.500 10h7M8.500 13.500h4"/>',
 pag:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/>',
 ar:'<path d="M12 2v20M3.3 7l17.4 10M20.700 7 3.3 17M9 3.500l3 2.500 3-2.500M9 20.500l3-2.500 3 2.500"/>',
@@ -142,16 +146,33 @@ function zapCl(c){
  const t=prox?texto('lem',prox):confirma(`Olá, ${c.n}! Passando para lembrar: ${c.lt||c.tp||'agendar o seu próximo serviço'}. Rio Grande Master Clima.`);
  return `<div class="r">${zapBt(c,t,'Lembrar no WhatsApp')}</div>`;
 }
+function textoOS(a){
+ const c=cli(a.c),br=d=>d.split('-').reverse().join('/');
+ return ['*ORDEM DE SERVIÇO*','Rio Grande Master Clima',`OS nº ${a.d.replace(/-/g,'')}-${String(a.id).slice(-4).toUpperCase()}`,'',
+  `Data: ${br(a.d)} às ${a.h}`,`Cliente: ${c.n}`,`Telefone: ${c.t}`,`Endereço: ${c.e}`,c.ap?`Aparelhos: ${c.ap}`:'','',
+  `Serviço: ${a.s}`,`Descrição: ${a.desc||'não informada'}`,`Forma de pagamento: ${a.pg||'a definir'}`,'Situação: concluído','',
+  'Obrigado pela preferência!'].filter((l,i,t)=>l||t[i-1]).join('\n');
+}
+function painel(){
+ const mes=hoje().slice(0,7),feitos=db.ag.filter(a=>a.ok),noMes=feitos.filter(a=>a.d.startsWith(mes));
+ const num=(n,l)=>`<div class="card num"><b>${n}</b><small>${l}</small></div>`;
+ const grupo=(titulo,campo)=>{
+  const t={};noMes.forEach(a=>{const k=a[campo]||'Não informado';t[k]=(t[k]||0)+1});
+  const l=Object.entries(t).sort((a,b)=>b[1]-a[1]);
+  return `<div class="card"><b>${titulo}</b>${l.map(([k,n])=>`<div class="item"><span>${esc(k)}</span><b>${n}</b></div>`).join('')||'<small>Nenhum serviço concluído neste mês.</small>'}</div>`;
+ };
+ return `<h2>Painel</h2><div class="grade">${num(db.cl.length,'Clientes cadastrados')}${num(feitos.length,'Serviços feitos (total)')}${num(noMes.length,'Feitos neste mês')}${num(db.ag.length-feitos.length,'Serviços pendentes')}</div>`+grupo('Serviços do mês por tipo','s')+grupo('Pagamentos do mês','pg');
+}
 function cardAg(a,hist){
  const c=cli(a.c);
  return `<div class="card ${a.ok?'feito':''}"><div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(hist?a.d.split('-').reverse().join('/'):c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${linha('pin',c.e)}${linha('chave',a.desc)}${linha('pag',a.pg)}</div></div>
  <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
- <div class="r">${zapBt(c,texto(a.ok?'fim':'lem',a),a.ok?'Enviar resumo no WhatsApp':'Lembrar no WhatsApp')}</div>
+ <div class="r">${zapBt(c,a.ok?textoOS(a):texto('lem',a),a.ok?'Enviar OS no WhatsApp':'Lembrar no WhatsApp')}</div>
  <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('Excluir','delAg',a.id,'del','lixo')}</div>${hist||!db.cl.some(x=>x.id===a.c)?'':`<div class="r">${btn('Histórico','hist',a.c,'','cal')}</div>`}</div>`;
 }
 function ver(v){
  aba=v;voltar=null;
- $('nav').innerHTML=[['ag','cal','Agenda'],['cl','users','Clientes'],['bk','disk','Backup']].map(([k,i,t])=>`<button data-v="${k}" class="${k===(v.startsWith('h:')?'cl':v)?'on':''}">${ic(i)}${t}</button>`).join('');
+ $('nav').innerHTML=[['ag','cal','Agenda'],['cl','users','Clientes'],['pn','painel','Painel'],['bk','disk','Backup']].map(([k,i,t])=>`<button data-v="${k}" class="${k===(v.startsWith('h:')?'cl':v)?'on':''}">${ic(i)}${t}</button>`).join('');
  const n=db.ag.filter(a=>!a.ok&&a.d===hoje()).length;
  $('#resumo').textContent=n?`${n} ${n>1?'serviços pendentes':'serviço pendente'} hoje`:'Nenhum serviço pendente hoje';
  $('#foto').innerHTML=String(db.foto||'').startsWith('data:image/')?`<img src="${esc(db.foto)}" alt="Foto da empresa">`:ic('plus')+'Foto';
@@ -172,7 +193,8 @@ function ver(v){
   const c=cli(v.slice(2)),l=db.ag.filter(a=>a.c===v.slice(2)).sort((a,b)=>(b.d+b.h).localeCompare(a.d+a.h));
   h+=`<h2>Histórico</h2><div class="card"><div class="info"><b>${esc(c.n)}</b>${detalhes(c)}<small>${l.filter(a=>a.ok).length} serviço(s) concluído(s)</small></div><div class="r">${btn('Agendar','agendar',c.id,'','plus')}${btn('Editar','edCl',c.id,'','edit')}</div>${zapCl(c)}</div>`;
   h+=l.map(a=>cardAg(a,true)).join('')||vazio('cal','Ainda não há atendimentos.');
- }else h+=`<div class="card"><p>Os dados são sincronizados com a nuvem. Mesmo assim, exporte um backup de vez em quando.</p>${btn('Sair da conta','sair')}${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
+ }else if(v==='pn')h+=painel();
+ else h+=`<div class="card"><p>Os dados são sincronizados com a nuvem. Mesmo assim, exporte um backup de vez em quando.</p>${btn('Sair da conta','sair')}${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
  $('#v').innerHTML=h;
  const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!valido(n))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db={foto:db.foto,msg:db.msg,...n};trava=false;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
 }
