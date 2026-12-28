@@ -77,14 +77,17 @@ nav .on{background:none}
 #fab div button{min-height:52px;box-shadow:0 4px 14px #0003;font-weight:600}
 body:has(#v form) #fab,body:has(#imp) #fab,body:has(#login:not([hidden])) #fab{display:none}
 main{padding-bottom:72px}
+label textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-weight:400;color:var(--f);background:var(--c);border:1px solid var(--l);border-radius:12px;resize:vertical}
 </style></head><body>
-<div id="login"><form class="card"><b>Entrar</b><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="senha" type="password" required autocomplete="current-password"></label><button type="button" class="ver" aria-pressed="false" onclick="const i=this.form.senha,v=i.type==='password';i.type=v?'text':'password';this.textContent=v?'Ocultar senha':'Mostrar senha';this.setAttribute('aria-pressed',v)">Mostrar senha</button><button class="p">Entrar</button><small style="text-align:center">Versão 5</small><small id="msg">Conectando…</small></form></div>
+<div id="login"><form class="card"><b>Entrar</b><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="senha" type="password" required autocomplete="current-password"></label><button type="button" class="ver" aria-pressed="false" onclick="const i=this.form.senha,v=i.type==='password';i.type=v?'text':'password';this.textContent=v?'Ocultar senha':'Mostrar senha';this.setAttribute('aria-pressed',v)">Mostrar senha</button><button class="p">Entrar</button><small style="text-align:center">Versão 10</small><small id="msg">Conectando…</small></form></div>
 <header><button type="button" id="foto" aria-label="Escolher foto da empresa"></button><input type="file" id="arq" accept="image/*" hidden><div><h1>RIO GRANDE MASTER CLIMA</h1><p id="resumo"></p></div></header>
 <main id="v"></main>
 <nav></nav>
 <details id="fab"><summary aria-label="Adicionar">+</summary><div><button type="button" data-a="novoAg" data-id="">Novo agendamento</button><button type="button" data-a="edCl" data-id="">Novo cliente</button></div></details>
 <script>
 const P={
+zap:'<path d="M4 20l1.5-4.5A8 8 0 1 1 8.500 18.500zM8.500 10h7M8.500 13.500h4"/>',
+pag:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/>',
 ar:'<path d="M12 2v20M3.3 7l17.4 10M20.700 7 3.3 17M9 3.500l3 2.500 3-2.500M9 20.500l3-2.500 3 2.500"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
 users:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c3 .7 4 3 4 6"/>',
@@ -116,15 +119,39 @@ const btn=(t,a,id='',c='',i='')=>`<button type="button" class="${c}" data-a="${a
 const linha=(i,t)=>t?`<div class="linha">${ic(i)}<span>${esc(t)}</span></div>`:'';
 const vazio=(i,t)=>`<div class="vazio">${ic(i)}<p>${t}</p></div>`;
 const dia=d=>{if(d===hoje())return'Hoje';const s=new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return s[0].toUpperCase()+s.slice(1)};
-function cardAg(a){
+const PG=['Pix','Dinheiro','Cartão de débito','Cartão de crédito','Transferência'];
+const MODELOS={
+ lem:['Lembrete','Olá, {cliente}! Lembrando do seu serviço de {servico} em {data}, às {hora}. Rio Grande Master Clima.'],
+ conf:['Confirmação','Olá, {cliente}! Podemos confirmar o serviço de {servico} em {data}, às {hora}, no endereço {endereco}?'],
+ fim:['Serviço concluído','Olá, {cliente}! O serviço de {servico} foi concluído. O que foi feito: {descricao}. Pagamento: {pagamento}. Obrigado pela preferência!']
+};
+const modelo=k=>db.msg?.[k]||MODELOS[k][1];
+const fone=t=>{const n=String(t??'').replace(/\D/g,'').replace(/^0+/,'');return n.length===10||n.length===11?'55'+n:n.length>11?n:''};
+const confirma=t=>/podemos confirmar\s*\?\s*$/i.test(t)?t:t.trim()+' Podemos confirmar?';
+function texto(k,a){
+ const c=cli(a.c),v={cliente:c.n,servico:a.s,data:a.d.split('-').reverse().join('/'),hora:a.h,endereco:c.e,descricao:a.desc,pagamento:a.pg};
+ const pronto=modelo(k).replace(/\{(\w+)\}/g,(m,x)=>x in v?v[x]||'não informado':m);
+ return k==='lem'?confirma(pronto):pronto;
+}
+const area=(l,n,v,linhas=3)=>`<label>${l}<textarea name="${n}" rows="${linhas}">${esc(v)}</textarea></label>`;
+const detalhes=c=>linha('tel',c.t)+linha('pin',c.e)+linha('ar',c.ap)+linha('chave',c.tp)+linha('pag',c.pg)+linha('sino',c.lt||c.ld?(c.ld?c.ld.split('-').reverse().join('/')+' · ':'')+(c.lt||'Lembrete'):'')+linha('edit',c.o);
+const zapLink=(c,t,rotulo)=>`<a class="act" target="_blank" rel="noopener" href="https://wa.me/${fone(c.t)}?text=${encodeURIComponent(t)}">${ic('zap')}${rotulo}</a>`;
+const zapBt=(c,t,rotulo)=>fone(c.t)?zapLink(c,t,rotulo):btn(rotulo,'semFone',c.id,'','zap');
+function zapCl(c){
+ const prox=db.ag.filter(a=>a.c===c.id&&!a.ok&&a.d>=hoje()).sort((a,b)=>(a.d+a.h).localeCompare(b.d+b.h))[0];
+ const t=prox?texto('lem',prox):confirma(`Olá, ${c.n}! Passando para lembrar: ${c.lt||c.tp||'agendar o seu próximo serviço'}. Rio Grande Master Clima.`);
+ return `<div class="r">${zapBt(c,t,'Lembrar no WhatsApp')}</div>`;
+}
+function cardAg(a,hist){
  const c=cli(a.c);
- return `<div class="card ${a.ok?'feito':''}"><div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${linha('pin',c.e)}</div></div>
- <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${c.e?`<a class="act" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.e)}">${ic('pin')}Mapa</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
- <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('Excluir','delAg',a.id,'del','lixo')}</div></div>`;
+ return `<div class="card ${a.ok?'feito':''}"><div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(hist?a.d.split('-').reverse().join('/'):c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${linha('pin',c.e)}${linha('chave',a.desc)}${linha('pag',a.pg)}</div></div>
+ <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
+ <div class="r">${zapBt(c,texto(a.ok?'fim':'lem',a),a.ok?'Enviar resumo no WhatsApp':'Lembrar no WhatsApp')}</div>
+ <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('Excluir','delAg',a.id,'del','lixo')}</div>${hist||!db.cl.some(x=>x.id===a.c)?'':`<div class="r">${btn('Histórico','hist',a.c,'','cal')}</div>`}</div>`;
 }
 function ver(v){
  aba=v;voltar=null;
- $('nav').innerHTML=[['ag','cal','Agenda'],['cl','users','Clientes'],['bk','disk','Backup']].map(([k,i,t])=>`<button data-v="${k}" class="${k===v?'on':''}">${ic(i)}${t}</button>`).join('');
+ $('nav').innerHTML=[['ag','cal','Agenda'],['cl','users','Clientes'],['bk','disk','Backup']].map(([k,i,t])=>`<button data-v="${k}" class="${k===(v.startsWith('h:')?'cl':v)?'on':''}">${ic(i)}${t}</button>`).join('');
  const n=db.ag.filter(a=>!a.ok&&a.d===hoje()).length;
  $('#resumo').textContent=n?`${n} ${n>1?'serviços pendentes':'serviço pendente'} hoje`:'Nenhum serviço pendente hoje';
  $('#foto').innerHTML=String(db.foto||'').startsWith('data:image/')?`<img src="${esc(db.foto)}" alt="Foto da empresa">`:ic('plus')+'Foto';
@@ -134,14 +161,20 @@ function ver(v){
   const l=[...db.ag].sort((a,b)=>(!!a.ok-!!b.ok)||(a.d+a.h).localeCompare(b.d+b.h));
   let g='';
   for(const a of l){const t=a.ok?'Concluídos':dia(a.d);if(t!==g)h+=`<h2>${g=t}</h2>`;h+=cardAg(a)}
+  const lem=db.cl.filter(c=>c.ld&&c.ld<=hoje()).map(c=>`<div class="card"><div class="info"><b>${esc(c.n)}</b>${linha('sino',c.ld.split('-').reverse().join('/')+' · '+(c.lt||'Lembrete'))}</div><div class="r">${btn('Feito','feito',c.id,'','ok')}${btn('Histórico','hist',c.id,'','cal')}</div>${zapCl(c)}</div>`).join('');
+  if(lem)h='<h2>Lembretes</h2>'+lem+h;
   if(l.some(a=>!a.ok))h+='<small>Se remarcar ou excluir um serviço, ajuste também o lembrete no calendário do celular.</small>';
-  if(!l.length)h+=vazio('cal','Sua agenda está livre. Crie o primeiro agendamento.');
+  if(!l.length&&!lem)h+=vazio('cal','Sua agenda está livre. Crie o primeiro agendamento.');
  }else if(v==='cl'){
-  h+=db.cl.map(c=>`<div class="card"><div class="info"><b>${esc(c.n)}</b>${linha('tel',c.t)}${linha('pin',c.e)}${linha('ar',c.ap)}</div><div class="r">${btn('Editar','edCl',c.id,'','edit')}${btn('Excluir','delCl',c.id,'del','lixo')}</div></div>`).join('');
+  h+=db.cl.map(c=>`<div class="card"><div class="info"><b>${esc(c.n)}</b>${detalhes(c)}</div><div class="r">${btn('Histórico','hist',c.id,'','cal')}${btn('Editar','edCl',c.id,'','edit')}${btn('Excluir','delCl',c.id,'del','lixo')}</div><div class="r">${btn('Agendar','agendar',c.id,'','plus')}</div>${zapCl(c)}</div>`).join('');
   if(!db.cl.length)h+=vazio('users','Nenhum cliente cadastrado ainda.');
+ }else if(v.startsWith('h:')){
+  const c=cli(v.slice(2)),l=db.ag.filter(a=>a.c===v.slice(2)).sort((a,b)=>(b.d+b.h).localeCompare(a.d+a.h));
+  h+=`<h2>Histórico</h2><div class="card"><div class="info"><b>${esc(c.n)}</b>${detalhes(c)}<small>${l.filter(a=>a.ok).length} serviço(s) concluído(s)</small></div><div class="r">${btn('Agendar','agendar',c.id,'','plus')}${btn('Editar','edCl',c.id,'','edit')}</div>${zapCl(c)}</div>`;
+  h+=l.map(a=>cardAg(a,true)).join('')||vazio('cal','Ainda não há atendimentos.');
  }else h+=`<div class="card"><p>Os dados são sincronizados com a nuvem. Mesmo assim, exporte um backup de vez em quando.</p>${btn('Sair da conta','sair')}${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
  $('#v').innerHTML=h;
- const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!valido(n))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db={foto:db.foto,...n};trava=false;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
+ const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!valido(n))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db={foto:db.foto,msg:db.msg,...n};trava=false;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
 }
 const inp=(l,n,v,t='text',req='required')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${req}></label>`;
 const sel=(l,n,v,ops)=>`<label>${l}<select name="${n}">${ops.map(([k,x])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
@@ -152,7 +185,7 @@ function form(titulo,html,ok){
 }
 function upsert(list,x){const i=list.findIndex(y=>y.id===x.id),antes=list[i];i<0?list.push(x):list[i]=x;if(save())return true;i<0?list.pop():list[i]=antes;return false}
 function formCl(c={},depois){
- form(c.id?'Editar cliente':'Novo cliente',inp('Nome','n',c.n)+inp('Telefone','t',c.t,'tel','')+inp('Endereço','e',c.e)+inp('Aparelhos (marca, BTUs, local)','ap',c.ap,'text',''),x=>{x.id=c.id||uid();if(upsert(db.cl,x))depois?depois(x.id):ver('cl')});
+ form(c.id?'Editar cliente':'Novo cliente',inp('Nome','n',c.n)+inp('Telefone','t',c.t,'tel','')+inp('Endereço','e',c.e)+inp('Aparelhos (marca, BTUs, local)','ap',c.ap,'text','')+area('Serviço a realizar (descrição)','tp',c.tp)+sel('Forma de pagamento','pg',c.pg||'',[['','A definir'],...PG.map(p=>[p,p])])+inp('Lembrete','lt',c.lt,'text','')+inp('Data do lembrete','ld',c.ld,'date','')+area('Observações','o',c.o),x=>{x.id=c.id||uid();if(upsert(db.cl,x))depois?depois(x.id):ver(aba.startsWith('h:')?aba:'cl')});
 }
 const min=h=>+h.slice(0,2)*60+ +h.slice(3,5);
 // Novo cliente sem perder o que já foi preenchido no agendamento
@@ -164,10 +197,10 @@ function clienteNoMeio(a){
 function formAg(a={}){
  voltar=null;
  if(!db.cl.length)return formCl({},id=>formAg({...a,c:id}));
- form(a.id?'Editar agendamento':'Novo agendamento',sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('Cadastrar outro cliente','clAg','','','plus')+sel('Serviço','s',a.s,Object.keys(SERV).map(s=>[s,s]))+inp('Data','d',a.d||hoje(),'date')+inp('Hora','h',a.h,'time'),x=>{
-  x.id=a.id||uid();x.ok=a.ok||false;
+ form(a.id?'Editar agendamento':'Novo agendamento',sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('Cadastrar outro cliente','clAg','','','plus')+sel('Serviço','s',a.s,Object.keys(SERV).map(s=>[s,s]))+inp('Data','d',a.d||hoje(),'date')+inp('Hora','h',a.h,'time')+area('Descrição do serviço realizado','desc',a.desc)+sel('Forma de pagamento','pg',a.pg||'',[['',a.id?'A definir':'O mesmo do cadastro'],...PG.map(p=>[p,p])]),x=>{
+  x.id=a.id||uid();x.ok=a.ok||false;x.pg=x.pg||cli(x.c).pg||'';
   if(!x.ok&&db.ag.some(o=>o.id!==x.id&&!o.ok&&o.d===x.d&&Math.abs(min(o.h)-min(x.h))<60))return alert('Já existe um serviço a menos de 1 hora desse horário.');
-  if(upsert(db.ag,x))ver('ag');
+  if(upsert(db.ag,x))ver(aba.startsWith('h:')?aba:'ag');
  });
  $('[data-a=clAg]').dataset.id=a.id||'';
  $('[data-a=clAg]').onclick=e=>{e.stopPropagation();clienteNoMeio({...a,...Object.fromEntries(new FormData($('#v form')))})};
@@ -184,12 +217,16 @@ document.onclick=e=>{
  const {v,a,id}=b.dataset;if(v)return ver(v);
  const g=db.ag.find(x=>x.id===id);
  if(a==='lem')lembrete(g);
+ if(a==='semFone'){const c=db.cl.find(x=>x.id===id);if(c){alert('Cadastre o telefone com DDD para enviar pelo WhatsApp.');formCl(c)}}
+ if(a==='hist'){ver('h:'+id);scrollTo(0,0)}
+ if(a==='agendar')formAg({c:id});
+ if(a==='feito'){const c=db.cl.find(x=>x.id===id);upsert(db.cl,{...c,lt:'',ld:''});ver(aba)}
  if(a==='novoAg')formAg();
  if(a==='edAg')formAg(g);
  if(a==='edCl')formCl(db.cl.find(x=>x.id===id));
  if(a==='volta')voltar?voltar():ver(aba);
- if(a==='ok'){g.ok=!g.ok;if(!save())g.ok=!g.ok;ver('ag')}
- if(a==='delAg'&&confirm('Excluir este agendamento?')){const de=db.ag;db.ag=de.filter(x=>x.id!==id);if(!save())db.ag=de;ver('ag')}
+ if(a==='ok'){g.ok=!g.ok;if(!save())g.ok=!g.ok;ver(aba)}
+ if(a==='delAg'&&confirm('Excluir este agendamento?')){const de=db.ag;db.ag=de.filter(x=>x.id!==id);if(!save())db.ag=de;ver(aba)}
  if(a==='delCl'){if(db.ag.some(x=>x.c===id))return alert('Este cliente tem agendamentos. Exclua-os primeiro.');if(confirm('Excluir este cliente?')){const de=db.cl;db.cl=de.filter(x=>x.id!==id);if(!save())db.cl=de;ver('cl')}}
  if(a==='exp')baixar('backup-agenda.json',JSON.stringify(db),'application/json');
 };
@@ -230,10 +267,11 @@ const copia=o=>JSON.parse(JSON.stringify(o));
 const erro=e=>alert(e.code==='permission-denied'?'Sem permissão. Confira as regras do Firestore e o UID.':'Erro ao sincronizar: '+e.message);
 window.nuvemSalvar=()=>{
  if(!base)return;
- const novo=copia({cl:mapa(db.cl),ag:mapa(db.ag),foto:db.foto||''}),m=[];
+ const novo=copia({cl:mapa(db.cl),ag:mapa(db.ag),foto:db.foto||'',msg:db.msg||{}}),m=[];
  for(const k of ['cl','ag'])for(const id of new Set([...Object.keys(base[k]),...Object.keys(novo[k])]))
   if(JSON.stringify(base[k][id])!==JSON.stringify(novo[k][id]))m.push(new F.FieldPath(k,id),novo[k][id]??F.deleteField());
  if(base.foto!==novo.foto)m.push(new F.FieldPath('foto'),novo.foto);
+ if(JSON.stringify(base.msg)!==JSON.stringify(novo.msg))m.push(new F.FieldPath('msg'),novo.msg);
  base=novo;
  if(m.length)F.updateDoc(ref,...m).catch(erro);
 };
@@ -241,7 +279,7 @@ function receber(snap){
  // só decide o primeiro envio depois de ouvir o servidor
  if(!snap.exists()&&snap.metadata.fromCache){msg.textContent='Aguardando internet para a primeira sincronização…';return}
  const primeira=!base,r=snap.data()||{};
- const nuvem=copia({cl:r.cl||{},ag:r.ag||{},foto:r.foto||''});
+ const nuvem=copia({cl:r.cl||{},ag:r.ag||{},foto:r.foto||'',msg:r.msg||{}});
  let enviar=false;
  if(primeira&&!localStorage.getItem('agendaNuvem')){
   if(!trava&&(db.cl.length||db.ag.length)&&confirm('Enviar os dados salvos neste aparelho para a nuvem?')){
@@ -250,10 +288,10 @@ function receber(snap){
   const antigo=localStorage.getItem('agendaAr');
   if(antigo)localStorage.setItem('agendaAr_antes_da_nuvem',antigo);
  }
- const junto=enviar?{cl:{...mapa(db.cl),...nuvem.cl},ag:{...mapa(db.ag),...nuvem.ag},foto:nuvem.foto||db.foto||''}:nuvem;
+ const junto=enviar?{cl:{...mapa(db.cl),...nuvem.cl},ag:{...mapa(db.ag),...nuvem.ag},foto:nuvem.foto||db.foto||'',msg:{...db.msg,...nuvem.msg}}:nuvem;
  if(!snap.exists())F.setDoc(ref,nuvem,{merge:true}).catch(erro);
  base=nuvem;
- db={cl:Object.values(junto.cl).sort((a,b)=>String(a.n).localeCompare(String(b.n),'pt-BR')),ag:Object.values(junto.ag),foto:junto.foto};
+ db={cl:Object.values(junto.cl).sort((a,b)=>String(a.n).localeCompare(String(b.n),'pt-BR')),ag:Object.values(junto.ag),foto:junto.foto,msg:junto.msg};
  trava=false;
  save();
  localStorage.setItem('agendaNuvem','1');
