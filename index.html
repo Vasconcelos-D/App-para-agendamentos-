@@ -310,16 +310,40 @@ const ref=F.doc(fs,'empresa','agenda');
 let base=null,parar=null;
 const mapa=l=>Object.fromEntries(l.map(x=>[x.id,x]));
 const copia=o=>JSON.parse(JSON.stringify(o));
+// iPhone: se a conexão com o IndexedDB cair, guarda o que não foi gravado e recarrega
+function falhaBanco(e,m){
+ if(!/indexed\s?db/i.test(e.message))return false;
+ try{
+  const p=JSON.parse(localStorage.getItem('agendaPendente')||'[]');
+  for(const x of m)p.push(x);
+  localStorage.setItem('agendaPendente',JSON.stringify(p));
+  if(Date.now()-(+sessionStorage.getItem('agendaRecarga')||0)>60000){sessionStorage.setItem('agendaRecarga',Date.now());location.reload()}
+  else alert('A alteração ficou guardada neste aparelho. Feche o app e abra de novo para sincronizar.');
+  return true;
+ }catch(x){return false}
+}
+function reaplicar(){
+ const p=JSON.parse(localStorage.getItem('agendaPendente')||'[]');
+ if(!p.length)return;
+ for(const [k,id,v] of p){
+  if(k==='foto'||k==='msg'){db[k]=v;continue}
+  db[k]=db[k].filter(x=>x.id!==id);
+  if(v)db[k].push(v);
+ }
+ db.cl.sort((a,b)=>String(a.n).localeCompare(String(b.n),'pt-BR'));
+ localStorage.removeItem('agendaPendente');
+ save();
+}
 const erro=e=>alert(e.code==='permission-denied'?'Sem permissão. Confira as regras do Firestore e o UID.':'Erro ao sincronizar: '+e.message);
 window.nuvemSalvar=()=>{
  if(!base)return;
- const novo=copia({cl:mapa(db.cl),ag:mapa(db.ag),foto:db.foto||'',msg:db.msg||{}}),m=[];
+ const novo=copia({cl:mapa(db.cl),ag:mapa(db.ag),foto:db.foto||'',msg:db.msg||{}}),m=[],p=[];
  for(const k of ['cl','ag'])for(const id of new Set([...Object.keys(base[k]),...Object.keys(novo[k])]))
-  if(JSON.stringify(base[k][id])!==JSON.stringify(novo[k][id]))m.push(new F.FieldPath(k,id),novo[k][id]??F.deleteField());
- if(base.foto!==novo.foto)m.push(new F.FieldPath('foto'),novo.foto);
- if(JSON.stringify(base.msg)!==JSON.stringify(novo.msg))m.push(new F.FieldPath('msg'),novo.msg);
+  if(JSON.stringify(base[k][id])!==JSON.stringify(novo[k][id])){m.push(new F.FieldPath(k,id),novo[k][id]??F.deleteField());p.push([k,id,novo[k][id]??null])}
+ if(base.foto!==novo.foto){m.push(new F.FieldPath('foto'),novo.foto);p.push(['foto','',novo.foto])}
+ if(JSON.stringify(base.msg)!==JSON.stringify(novo.msg)){m.push(new F.FieldPath('msg'),novo.msg);p.push(['msg','',novo.msg])}
  base=novo;
- if(m.length)F.updateDoc(ref,...m).catch(erro);
+ if(m.length)F.updateDoc(ref,...m).catch(e=>{if(!falhaBanco(e,p))erro(e)});
 };
 function receber(snap){
  // só decide o primeiro envio depois de ouvir o servidor
@@ -342,6 +366,7 @@ function receber(snap){
  save();
  localStorage.setItem('agendaNuvem','1');
  tela.hidden=true;
+ if(!snap.metadata.fromCache)reaplicar();
  if(!document.querySelector('#v form'))ver(aba);
 }
 A.onAuthStateChanged(auth,u=>{
