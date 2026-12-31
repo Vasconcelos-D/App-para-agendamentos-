@@ -138,7 +138,7 @@ const modelo=k=>db.msg?.[k]||MODELOS[k][1];
 const fone=t=>{const n=String(t??'').replace(/\D/g,'').replace(/^0+/,'');return n.length===10||n.length===11?'55'+n:n.length>11?n:''};
 const confirma=t=>/podemos confirmar\s*\?\s*$/i.test(t)?t:t.trim()+' Podemos confirmar?';
 function texto(k,a){
- const c=cli(a.c),v={cliente:c.n,servico:a.s,data:a.d.split('-').reverse().join('/'),hora:a.h,endereco:c.e,descricao:a.desc,pagamento:a.pg};
+ const c=cli(a.c),v={cliente:c.n,servico:a.s,data:a.d.split('-').reverse().join('/'),hora:a.h,endereco:c.e,descricao:descDe(a),pagamento:a.pg};
  const pronto=modelo(k).replace(/\{(\w+)\}/g,(m,x)=>x in v?v[x]||'não informado':m);
  return k==='lem'?confirma(pronto):pronto;
 }
@@ -155,7 +155,7 @@ function textoOS(a){
  const c=cli(a.c),br=d=>d.split('-').reverse().join('/');
  return ['*ORDEM DE SERVIÇO*','Rio Grande Master Clima',`OS nº ${a.d.replace(/-/g,'')}-${String(a.id).slice(-4).toUpperCase()}`,'',
   `Data: ${br(a.d)} às ${a.h}`,`Cliente: ${c.n}`,`Telefone: ${c.t}`,`Endereço: ${c.e}`,c.ap?`Aparelhos: ${c.ap}`:'','',
-  `Serviço: ${a.s}`,`Descrição: ${a.desc||'não informada'}`,`Forma de pagamento: ${a.pg||'a definir'}`,'Situação: concluído','',
+  `Serviço: ${a.s}`,`Descrição: ${descDe(a)||'não informada'}`,`Forma de pagamento: ${a.pg||'a definir'}`,'Situação: concluído','',
   'Obrigado pela preferência!'].filter((l,i,t)=>l||t[i-1]).join('\n');
 }
 function painel(anual){
@@ -175,9 +175,11 @@ function painel(anual){
  if(anual)return btn('Voltar ao painel','painel','','voltar','volta')+'<h2>Contagem por ano</h2><small>Toque no ano para ver cada mês.</small>'+porAno;
  return `<h2>Painel</h2><div class="grade">${num(db.cl.length,'Clientes cadastrados')}${num(feitos.length,'Serviços feitos (total)')}${num(noMes.length,'Feitos neste mês')}${num(db.ag.length-feitos.length,'Serviços pendentes')}</div>`+grupo('Serviços do mês por tipo','s')+grupo('Pagamentos do mês','pg')+`<div class="card"><div class="r">${btn('Ver contagem por ano','anual','','','cal')}</div></div>`;
 }
+const tpDe=id=>db.cl.find(x=>x.id===id)?.tp||'';
+const descDe=a=>a.desc||tpDe(a.c);
 function cardAg(a,hist){
  const c=cli(a.c);
- return `<div class="card ${a.ok?'feito':''}"><div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(hist?a.d.split('-').reverse().join('/'):c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${linha('pin',c.e)}${linha('chave',a.desc)}${linha('pag',a.pg)}</div></div>
+ return `<div class="card ${a.ok?'feito':''}"><div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(hist?a.d.split('-').reverse().join('/'):c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${linha('pin',c.e)}${linha('chave',descDe(a))}${linha('pag',a.pg)}</div></div>
  <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
  <div class="r">${zapBt(c,a.ok?textoOS(a):texto('lem',a),a.ok?'Enviar OS no WhatsApp':'Lembrar no WhatsApp')}</div>
  <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('Excluir','delAg',a.id,'del','lixo')}</div>${hist||!db.cl.some(x=>x.id===a.c)?'':`<div class="r">${btn('Histórico','hist',a.c,'','cal')}</div>`}</div>`;
@@ -238,13 +240,17 @@ function clienteNoMeio(a){
 function formAg(a={}){
  voltar=null;
  if(!db.cl.length)return formCl({},id=>formAg({...a,c:id}));
- form(a.id?'Editar agendamento':'Novo agendamento',sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('Cadastrar outro cliente','clAg','','','plus')+sel('Serviço','s',a.s,Object.keys(SERV).map(s=>[s,s]))+inp('Data','d',a.d||hoje(),'date')+inp('Hora','h',a.h,'time')+area('Descrição do serviço realizado','desc',a.desc)+sel('Forma de pagamento','pg',a.pg||'',[['',a.id?'A definir':'O mesmo do cadastro'],...PG.map(p=>[p,p])]),x=>{
+ form(a.id?'Editar agendamento':'Novo agendamento',sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('Cadastrar outro cliente','clAg','','','plus')+sel('Serviço','s',a.s,Object.keys(SERV).map(s=>[s,s]))+inp('Data','d',a.d||hoje(),'date')+inp('Hora','h',a.h,'time')+area('Descrição do serviço','desc',a.desc)+sel('Forma de pagamento','pg',a.pg||'',[['',a.id?'A definir':'O mesmo do cadastro'],...PG.map(p=>[p,p])]),x=>{
   x.id=a.id||uid();x.ok=a.ok||false;x.pg=x.pg||cli(x.c).pg||'';
+  if(!x.ok&&x.desc===tpDe(x.c))x.desc='';
   if(!x.ok&&db.ag.some(o=>o.id!==x.id&&!o.ok&&o.d===x.d&&Math.abs(min(o.h)-min(x.h))<60))return alert('Já existe um serviço a menos de 1 hora desse horário.');
   if(upsert(db.ag,x))ver(aba.startsWith('h:')||aba==='ok'?aba:'ag');
  });
+ const f=$('#v form');let padrao=tpDe(f.c.value);
+ if(!f.desc.value)f.desc.value=padrao;
+ f.c.onchange=()=>{const novo=tpDe(f.c.value);if(!f.desc.value||f.desc.value===padrao)f.desc.value=novo;padrao=novo};
  $('[data-a=clAg]').dataset.id=a.id||'';
- $('[data-a=clAg]').onclick=e=>{e.stopPropagation();clienteNoMeio({...a,...Object.fromEntries(new FormData($('#v form')))})};
+ $('[data-a=clAg]').onclick=e=>{e.stopPropagation();const x=Object.fromEntries(new FormData(f));if(x.desc===padrao)x.desc='';clienteNoMeio({...a,...x})};
 }
 function baixar(nome,texto,tipo){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([texto],{type:tipo}));l.download=nome;l.click()}
 function lembrete(a){
@@ -271,7 +277,7 @@ document.onclick=e=>{
  if(a==='edAg')formAg(g);
  if(a==='edCl')formCl(db.cl.find(x=>x.id===id));
  if(a==='volta')voltar?voltar():ver(aba);
- if(a==='ok'){g.ok=!g.ok;if(!save())g.ok=!g.ok;ver(aba)}
+ if(a==='ok'){const antes=g.desc;g.desc=g.ok&&g.desc===tpDe(g.c)?'':g.ok?g.desc:descDe(g);g.ok=!g.ok;if(!save()){g.ok=!g.ok;g.desc=antes}ver(aba)}
  if(a==='delAg'&&confirm('Excluir este agendamento?')){const de=db.ag;db.ag=de.filter(x=>x.id!==id);if(!save())db.ag=de;ver(aba)}
  if(a==='delCl'){if(db.ag.some(x=>x.c===id))return alert('Este cliente tem agendamentos. Exclua-os primeiro.');if(confirm('Excluir este cliente?')){const de=db.cl;db.cl=de.filter(x=>x.id!==id);if(!save())db.cl=de;ver('cl')}}
  if(a==='exp')baixar('backup-agenda.json',JSON.stringify(db),'application/json');
