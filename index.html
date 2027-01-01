@@ -86,6 +86,29 @@ details.card>summary{cursor:pointer}details.card>summary::before{content:'▸'}d
 @media (prefers-color-scheme:dark){#v .card{box-shadow:0 0 0 1px #0d3f7b,0 5px 16px #04285d}}
 #v .voltar{display:inline-flex;flex:none;width:auto;min-height:40px;align-items:center;gap:6px;margin:0;padding:6px 4px;background:none;border:0;box-shadow:none;color:var(--m);font-size:.9rem}
 #v .voltar svg{width:18px;height:18px}
+details.mini{padding:12px 16px}
+details.card.mini>summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer}
+details.mini>summary::-webkit-details-marker{display:none}
+details.card.mini>summary::before{content:none}
+details.card.mini>summary::after{content:'▾';margin-left:auto;color:var(--m)}
+details.card.mini[open]>summary::after{content:'▴'}
+.mini>summary>div{min-width:0}
+.mini[open]>summary{margin-bottom:8px}
+.op>summary{list-style:none;cursor:pointer;margin-top:10px;padding:10px;text-align:center;border-radius:12px;background:var(--soft);font-weight:600}
+.op>summary::-webkit-details-marker{display:none}
+.op>summary::after{content:' ▾'}
+.op[open]>summary::after{content:' ▴'}
+#busca{display:block;box-sizing:border-box;width:100%;margin:10px 0;padding:12px 14px;font:inherit;color:var(--f);background:var(--c);border:1px solid var(--l);border-radius:12px}
+#v:has(.mini){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;grid-auto-flow:row dense;align-content:start;align-items:start}
+#v:has(.mini)>*{grid-column:1/-1;min-width:0}
+#v:has(.mini)>.mini,#v:has(.mini)>[data-nome]{grid-column:auto;align-self:stretch}
+#v:has(.mini)>.mini[open],#v:has(.mini)>[data-nome]:has(>.mini[open]){grid-column:1/-1}
+#v [data-nome]>.mini:not([open]){box-sizing:border-box;height:calc(100% - 20px)}
+#v .mini:not([open]){padding:12px}
+#v .mini:not([open])>summary{gap:4px;align-items:flex-start;overflow-wrap:anywhere}
+#v .mini:not([open]) .top{flex-direction:column;gap:4px}
+#v [data-nome]>.mini:not([open]) .info svg{display:none}
+#v [data-nome]>.mini:not([open]) .info>:not(b){font-size:.82rem;white-space:nowrap}
 </style></head><body>
 <div id="login"><form class="card"><b>Entrar</b><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="senha" type="password" required autocomplete="current-password"></label><button type="button" class="ver" aria-pressed="false" onclick="const i=this.form.senha,v=i.type==='password';i.type=v?'text':'password';this.textContent=v?'Ocultar senha':'Mostrar senha';this.setAttribute('aria-pressed',v)">Mostrar senha</button><button class="p">Entrar</button><small style="text-align:center">Versão 10</small><small id="msg">Conectando…</small></form></div>
 <header><button type="button" id="foto" aria-label="Escolher foto da empresa"></button><input type="file" id="arq" accept="image/*" hidden><div><h1>RIO GRANDE MASTER CLIMA</h1><p id="resumo"></p></div></header>
@@ -175,14 +198,35 @@ function painel(anual){
  if(anual)return btn('Voltar ao painel','painel','','voltar','volta')+'<h2>Contagem por ano</h2><small>Toque no ano para ver cada mês.</small>'+porAno;
  return `<h2>Painel</h2><div class="grade">${num(db.cl.length,'Clientes cadastrados')}${num(feitos.length,'Serviços feitos (total)')}${num(noMes.length,'Feitos neste mês')}${num(db.ag.length-feitos.length,'Serviços pendentes')}</div>`+grupo('Serviços do mês por tipo','s')+grupo('Pagamentos do mês','pg')+`<div class="card"><div class="r">${btn('Ver contagem por ano','anual','','','cal')}</div></div>`;
 }
+async function atualizarApp(){
+ const aqui=location.href.split(/[?#]/)[0],pasta=aqui.slice(0,aqui.lastIndexOf('/')+1);
+ try{if(!(await fetch(aqui,{cache:'reload'})).ok)throw 0}
+ catch(e){return alert('Não foi possível atualizar. Verifique a internet e tente de novo.')}
+ try{
+  // apaga só os arquivos guardados deste app; os dados não são tocados
+  for(const n of await caches.keys()){const c=await caches.open(n);for(const q of await c.keys())if(q.url.startsWith(pasta))await c.delete(q)}
+  await (await navigator.serviceWorker.getRegistration())?.unregister();
+ }catch(e){}
+ location.reload();
+}
 const tpDe=id=>db.cl.find(x=>x.id===id)?.tp||'';
 const descDe=a=>a.desc||tpDe(a.c);
+const abertos=new Set();let busca='';
+const aberto=k=>abertos.has(k)?' open':'';
+const opcoes=(k,menu)=>`<details class="op" data-k="o:${k}"${aberto('o:'+k)}><summary>Opções</summary>${menu}</details>`;
+const mini=(k,cls,topo,corpo,menu)=>`<details class="card mini ${cls}" data-k="${k}"${aberto(k)}><summary>${topo}</summary>${corpo}${opcoes(k,menu)}</details>`;
+const limpo=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function filtrar(){
+ let n=0;
+ for(const e of document.querySelectorAll('#v [data-nome]')){e.hidden=!limpo(e.dataset.nome).includes(limpo(busca));if(!e.hidden)n++}
+ $('#nada').hidden=n>0;
+}
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)abertos[e.target.open?'add':'delete'](k)},true);
 function cardAg(a,hist){
  const c=cli(a.c);
- return `<div class="card ${a.ok?'feito':''}"><div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(hist?a.d.split('-').reverse().join('/'):c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${linha('pin',c.e)}${linha('chave',descDe(a))}${linha('pag',a.pg)}</div></div>
- <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
+ return mini(a.id,a.ok?'feito':'',`<div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(hist?a.d.split('-').reverse().join('/'):c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div></div></div>`,`<div class="info">${linha('pin',c.e)}${linha('chave',descDe(a))}${linha('pag',a.pg)}</div>`,` <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
  <div class="r">${zapBt(c,a.ok?textoOS(a):texto('lem',a),a.ok?'Enviar OS no WhatsApp':'Lembrar no WhatsApp')}</div>
- <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('Excluir','delAg',a.id,'del','lixo')}</div>${hist||!db.cl.some(x=>x.id===a.c)?'':`<div class="r">${btn('Histórico','hist',a.c,'','cal')}</div>`}</div>`;
+ <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('Excluir','delAg',a.id,'del','lixo')}</div>${hist||!db.cl.some(x=>x.id===a.c)?'':`<div class="r">${btn('Histórico','hist',a.c,'','cal')}</div>`}`);
 }
 function ver(v){
  aba=v;voltar=null;
@@ -195,7 +239,7 @@ function ver(v){
   const l=db.ag.filter(a=>!a.ok).sort((a,b)=>(a.d+a.h).localeCompare(b.d+b.h));
   let g='';
   for(const a of l){const t=dia(a.d);if(t!==g)h+=`<h2>${g=t}</h2>`;h+=cardAg(a)}
-  const lem=db.cl.filter(c=>c.ld&&c.ld<=hoje()).map(c=>`<div class="card"><div class="info"><b>${esc(c.n)}</b>${linha('sino',c.ld.split('-').reverse().join('/')+' · '+(c.lt||'Lembrete'))}</div><div class="r">${btn('Feito','feito',c.id,'','ok')}${btn('Histórico','hist',c.id,'','cal')}</div>${zapCl(c)}</div>`).join('');
+  const lem=db.cl.filter(c=>c.ld&&c.ld<=hoje()).map(c=>mini('l:'+c.id,'',`<div class="info"><b>${esc(c.n)}</b>${linha('sino',c.ld.split('-').reverse().join('/')+' · '+(c.lt||'Lembrete'))}</div>`,'',`<div class="r">${btn('Feito','feito',c.id,'','ok')}${btn('Histórico','hist',c.id,'','cal')}</div>${zapCl(c)}`)).join('');
   if(lem)h='<h2>Lembretes</h2>'+lem+h;
   if(l.length)h+='<small>Se remarcar ou excluir um serviço, ajuste também o lembrete no calendário do celular.</small>';
   if(!l.length&&!lem)h+=vazio('cal','Sua agenda está livre. Não há serviços pendentes.');
@@ -208,15 +252,17 @@ function ver(v){
   for(const a of l){const t=dia(a.d);if(t!==g)h+=`<h2>${g=t}</h2>`;h+=cardAg(a)}
   if(!l.length)h+=vazio('cal','Nenhum serviço concluído.');
  }else if(v==='cl'){
-  h+=db.cl.map(c=>`<div class="card"><div class="info"><b>${esc(c.n)}</b>${detalhes(c)}</div><div class="r">${btn('Histórico','hist',c.id,'','cal')}${btn('Editar','edCl',c.id,'','edit')}${btn('Excluir','delCl',c.id,'del','lixo')}</div><div class="r">${btn('Agendar','agendar',c.id,'','plus')}</div>${zapCl(c)}</div>`).join('');
+  if(db.cl.length)h+=`<input type="search" id="busca" placeholder="Buscar pelo nome" aria-label="Buscar cliente pelo nome" autocomplete="off" value="${esc(busca)}"><p id="nada" hidden>Nenhum cliente com esse nome.</p>`;
+  h+=db.cl.map(c=>`<div data-nome="${esc(c.n)}">${mini('c:'+c.id,'',`<div class="info"><b>${esc(c.n)}</b>${linha('tel',c.t)}</div>`,`<div class="info">${detalhes({...c,t:''})}</div>`,`<div class="r">${btn('Histórico','hist',c.id,'','cal')}${btn('Editar','edCl',c.id,'','edit')}${btn('Excluir','delCl',c.id,'del','lixo')}</div><div class="r">${btn('Agendar','agendar',c.id,'','plus')}</div>${zapCl(c)}`)}</div>`).join('');
   if(!db.cl.length)h+=vazio('users','Nenhum cliente cadastrado ainda.');
  }else if(v.startsWith('h:')){
   const c=cli(v.slice(2)),l=db.ag.filter(a=>a.c===v.slice(2)).sort((a,b)=>(b.d+b.h).localeCompare(a.d+a.h));
-  h+=`${btn('Voltar','sairHist','','voltar','volta')}<h2>Histórico</h2><div class="card"><div class="info"><b>${esc(c.n)}</b>${detalhes(c)}<small>${l.filter(a=>a.ok).length} serviço(s) concluído(s)</small></div><div class="r">${btn('Agendar','agendar',c.id,'','plus')}${btn('Editar','edCl',c.id,'','edit')}</div>${zapCl(c)}</div>`;
+  h+=`${btn('Voltar','sairHist','','voltar','volta')}<h2>Histórico</h2><div class="card"><div class="info"><b>${esc(c.n)}</b>${detalhes(c)}<small>${l.filter(a=>a.ok).length} serviço(s) concluído(s)</small></div>${opcoes('h:'+c.id,`<div class="r">${btn('Agendar','agendar',c.id,'','plus')}${btn('Editar','edCl',c.id,'','edit')}</div>${zapCl(c)}`)}</div>`;
   h+=l.map(a=>cardAg(a,true)).join('')||vazio('cal','Ainda não há atendimentos.');
  }else if(v==='pn'||v==='ano')h+=painel(v==='ano');
- else h+=`<div class="card"><p>Os dados são sincronizados com a nuvem. Mesmo assim, exporte um backup de vez em quando.</p>${btn('Sair da conta','sair')}${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
+ else h+=`<div class="card"><b>Atualizar aplicativo</b><small>Use se uma novidade não aparecer. Precisa de internet e não apaga os seus dados.</small><div class="r">${btn('Atualizar agora','atualizar','','','volta')}</div></div><div class="card"><p>Os dados são sincronizados com a nuvem. Mesmo assim, exporte um backup de vez em quando.</p>${btn('Sair da conta','sair')}${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
  $('#v').innerHTML=h;
+ const bs=$('#busca');if(bs){bs.oninput=()=>{busca=bs.value;filtrar()};filtrar()}
  const f=$('#imp');if(f)f.onchange=async()=>{try{const n=JSON.parse(await f.files[0].text());if(!valido(n))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){db={foto:db.foto,msg:db.msg,...n};trava=false;save();ver('ag')}}catch(e){alert('Arquivo de backup inválido.')}};
 }
 const inp=(l,n,v,t='text',req='required')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${req}></label>`;
@@ -270,6 +316,7 @@ document.onclick=e=>{
  if(a==='sairHist'){ver(antes);scrollTo(0,0)}
  if(a==='anual'){ver('ano');scrollTo(0,0)}
  if(a==='painel')ver('pn');
+ if(a==='atualizar')atualizarApp();
  if(a==='hist'){if(!aba.startsWith('h:'))antes=aba;ver('h:'+id);scrollTo(0,0)}
  if(a==='agendar')formAg({c:id});
  if(a==='feito'){const c=db.cl.find(x=>x.id===id);upsert(db.cl,{...c,lt:'',ld:''});ver(aba)}
