@@ -98,6 +98,8 @@ details.card.mini[open]>summary::after{content:'▴'}
 .op>summary::-webkit-details-marker{display:none}
 .op>summary::after{content:' ▾'}
 .op[open]>summary::after{content:' ▴'}
+.deve{display:block;color:var(--x);font-weight:700}
+.num>b{overflow-wrap:anywhere;font-size:clamp(1.05rem,5.5vw,1.5rem)!important;line-height:1.6}
 #busca{display:block;box-sizing:border-box;width:100%;margin:10px 0;padding:12px 14px;font:inherit;color:var(--f);background:var(--c);border:1px solid var(--l);border-radius:12px}
 #v:has(.mini){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;grid-auto-flow:row dense;align-content:start;align-items:start}
 #v:has(.mini)>*{grid-column:1/-1;min-width:0}
@@ -117,6 +119,7 @@ details.card.mini[open]>summary::after{content:'▴'}
 <details id="fab"><summary aria-label="Adicionar">+</summary><div><button type="button" data-a="novoAg" data-id="">Novo agendamento</button><button type="button" data-a="edCl" data-id="">Novo cliente</button></div></details>
 <script>
 const P={
+valor:'<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-2-6-2-6 .500s6 2.500 6 5-5 2.500-6 .500M12 6v12"/>',
 painel:'<path d="M4 20h16M7 17v-5M12 17V5M17 17V9"/>',
 zap:'<path d="M4 20l1.5-4.5A8 8 0 1 1 8.500 18.500zM8.500 10h7M8.500 13.500h4"/>',
 pag:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/>',
@@ -178,7 +181,7 @@ function textoOS(a){
  const c=cli(a.c),br=d=>d.split('-').reverse().join('/');
  return ['*ORDEM DE SERVIÇO*','Rio Grande Master Clima',`OS nº ${a.d.replace(/-/g,'')}-${String(a.id).slice(-4).toUpperCase()}`,'',
   `Data: ${br(a.d)} às ${a.h}`,`Cliente: ${c.n}`,`Telefone: ${c.t}`,`Endereço: ${c.e}`,c.ap?`Aparelhos: ${c.ap}`:'','',
-  `Serviço: ${a.s}`,`Descrição: ${descDe(a)||'não informada'}`,`Forma de pagamento: ${a.pg||'a definir'}`,'Situação: concluído','',
+  `Serviço: ${a.s}`,`Descrição: ${descDe(a)||'não informada'}`,`Forma de pagamento: ${a.pg||'a definir'}`,a.val>0?`Valor: ${situacao(a)}`:'','Situação: concluído','',
   'Obrigado pela preferência!'].filter((l,i,t)=>l||t[i-1]).join('\n');
 }
 function painel(anual){
@@ -190,13 +193,15 @@ function painel(anual){
   return `<div class="card"><b>${titulo}</b>${l.map(([k,n])=>`<div class="item"><span>${esc(k)}</span><b>${n}</b></div>`).join('')||'<small>Nenhum serviço concluído neste mês.</small>'}</div>`;
  };
  const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
- const ano=hoje().slice(0,4),anos=[...new Set([ano,...feitos.map(a=>a.d.slice(0,4))])].sort().reverse();
+ const ano=hoje().slice(0,4),anos=[...new Set([ano,...feitos.map(a=>a.d.slice(0,4)),...db.ag.filter(a=>a.pago&&a.pd).map(a=>a.pd.slice(0,4))])].sort().reverse();
  const porAno=anos.map(y=>{
   const doAno=feitos.filter(a=>a.d.startsWith(y));
-  return `<details class="card"><summary class="item"><span>Ano ${y}</span><b>${doAno.length}</b></summary>${MESES.map((m,i)=>`<div class="item"><span>${m}</span><b>${doAno.filter(a=>+a.d.slice(5,7)===i+1).length}</b></div>`).join('')}</details>`;
+  return `<details class="card"><summary class="item"><span>Ano ${y}</span><b>${doAno.length}</b></summary><div class="item"><span>Recebido no ano</span><b>${reais(soma(db.ag.filter(a=>a.pago&&a.pd?.startsWith(y))))}</b></div>${MESES.map((m,i)=>`<div class="item"><span>${m}</span><b>${doAno.filter(a=>+a.d.slice(5,7)===i+1).length} · ${reais(soma(db.ag.filter(a=>a.pago&&a.pd?.startsWith(y+'-'+String(i+1).padStart(2,'0')))))}</b></div>`).join('')}</details>`;
  }).join('');
  if(anual)return btn('Voltar ao painel','painel','','voltar','volta')+'<h2>Contagem por ano</h2><small>Toque no ano para ver cada mês.</small>'+porAno;
- return `<h2>Painel</h2><div class="grade">${num(db.cl.length,'Clientes cadastrados')}${num(feitos.length,'Serviços feitos (total)')}${num(noMes.length,'Feitos neste mês')}${num(db.ag.length-feitos.length,'Serviços pendentes')}</div>`+grupo('Serviços do mês por tipo','s')+grupo('Pagamentos do mês','pg')+`<div class="card"><div class="r">${btn('Ver contagem por ano','anual','','','cal')}</div></div>`;
+ const pagos=db.ag.filter(a=>a.pago&&a.pd),dev=devendo();
+ const dinheiro=`<h2>Valores</h2><div class="grade">${num(reais(soma(pagos.filter(a=>a.pd.startsWith(mes)))),'Recebido neste mês')}${num(reais(soma(dev)),'A receber')}</div><div class="card"><div class="r">${btn(`Ver quem está devendo (${dev.length})`,'devedores','','','valor')}</div></div>`;
+ return `<h2>Painel</h2><div class="grade">${num(db.cl.length,'Clientes cadastrados')}${num(feitos.length,'Serviços feitos (total)')}${num(noMes.length,'Feitos neste mês')}${num(db.ag.length-feitos.length,'Serviços pendentes')}</div>`+dinheiro+grupo('Serviços do mês por tipo','s')+grupo('Pagamentos do mês','pg')+`<div class="card"><div class="r">${btn('Ver contagem por ano','anual','','','cal')}</div></div>`;
 }
 async function atualizarApp(){
  const aqui=location.href.split(/[?#]/)[0],pasta=aqui.slice(0,aqui.lastIndexOf('/')+1);
@@ -211,6 +216,18 @@ async function atualizarApp(){
 }
 const tpDe=id=>db.cl.find(x=>x.id===id)?.tp||'';
 const descDe=a=>a.desc||tpDe(a.c);
+const reais=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function lerValor(t){
+ t=String(t??'').replace(/R\$|\s/g,'');
+ if(!t)return '';
+ if(t.includes(',')||/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'').replace(',','.');
+ return /^\d+(\.\d{1,2})?$/.test(t)?+t:null;
+}
+const soma=l=>l.reduce((t,a)=>t+Math.round((+a.val||0)*100),0)/100;
+const devendo=()=>db.ag.filter(a=>a.ok&&a.val>0&&!a.pago).sort((a,b)=>(a.d+a.h).localeCompare(b.d+b.h));
+const situacao=a=>a.val>0?`${reais(a.val)} · ${a.pago?'pago':'pendente'}`:'';
+const cobranca=a=>`Olá, ${cli(a.c).n}! Consta em aberto o valor de ${reais(a.val)}, referente ao serviço de ${a.s} em ${a.d.split('-').reverse().join('/')}. Rio Grande Master Clima.`;
+const acoesValor=a=>a.val>0?`<div class="r">${btn(a.pago?'Marcar como pendente':'Marcar como pago','pago',a.id,'','ok')}</div>${a.ok&&!a.pago?`<div class="r">${zapBt(cli(a.c),cobranca(a),'Cobrar no WhatsApp')}</div>`:''}`:'';
 const abertos=new Set();let busca='';
 const aberto=k=>abertos.has(k)?' open':'';
 const opcoes=(k,menu)=>`<details class="op" data-k="o:${k}"${aberto('o:'+k)}><summary>Opções</summary>${menu}</details>`;
@@ -224,13 +241,13 @@ function filtrar(){
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.k;if(k)abertos[e.target.open?'add':'delete'](k)},true);
 function cardAg(a,hist){
  const c=cli(a.c);
- return mini(a.id,a.ok?'feito':'',`<div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(hist?a.d.split('-').reverse().join('/'):c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div></div></div>`,`<div class="info">${linha('pin',c.e)}${linha('chave',descDe(a))}${linha('pag',a.pg)}</div>`,` <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
+ return mini(a.id,a.ok?'feito':'',`<div class="top"><div class="hora">${esc(a.h)}</div><div class="info"><b>${esc(hist?a.d.split('-').reverse().join('/'):c.n)}</b><div class="tag">${ic(a.ok?'ok':SERV[a.s]||'ar')}${esc(a.s)}${a.ok?', concluído':''}</div>${a.ok&&a.val>0&&!a.pago?`<small class="deve">Deve ${reais(a.val)}</small>`:''}</div></div>`,`<div class="info">${linha('pin',c.e)}${linha('chave',descDe(a))}${linha('pag',a.pg)}${linha('valor',situacao(a))}</div>`,`${acoesValor(a)} <div class="r">${c.t?`<a class="act" href="tel:${esc(c.t)}">${ic('tel')}Ligar</a>`:''}${a.ok?'':btn('Lembrete','lem',a.id,'','sino')}</div>
  <div class="r">${zapBt(c,a.ok?textoOS(a):texto('lem',a),a.ok?'Enviar OS no WhatsApp':'Lembrar no WhatsApp')}</div>
  <div class="r">${btn(a.ok?'Reabrir':'Concluir','ok',a.id,'',a.ok?'volta':'ok')}${btn('Editar','edAg',a.id,'','edit')}${btn('Excluir','delAg',a.id,'del','lixo')}</div>${hist||!db.cl.some(x=>x.id===a.c)?'':`<div class="r">${btn('Histórico','hist',a.c,'','cal')}</div>`}`);
 }
 function ver(v){
  aba=v;voltar=null;
- $('nav').innerHTML=[['ag','cal','Agenda'],['cl','users','Clientes'],['pn','painel','Painel'],['bk','disk','Backup']].map(([k,i,t])=>`<button data-v="${k}" class="${k===(v.startsWith('h:')?'cl':v==='ok'?'ag':v==='ano'?'pn':v)?'on':''}">${ic(i)}${t}</button>`).join('');
+ $('nav').innerHTML=[['ag','cal','Agenda'],['cl','users','Clientes'],['pn','painel','Painel'],['bk','disk','Backup']].map(([k,i,t])=>`<button data-v="${k}" class="${k===(v.startsWith('h:')?'cl':v==='ok'?'ag':v==='ano'||v==='dev'?'pn':v)?'on':''}">${ic(i)}${t}</button>`).join('');
  const n=db.ag.filter(a=>!a.ok&&a.d===hoje()).length;
  $('#resumo').textContent=n?`${n} ${n>1?'serviços pendentes':'serviço pendente'} hoje`:'Nenhum serviço pendente hoje';
  $('#foto').innerHTML=String(db.foto||'').startsWith('data:image/')?`<img src="${esc(db.foto)}" alt="Foto da empresa">`:ic('plus')+'Foto';
@@ -259,6 +276,8 @@ function ver(v){
   const c=cli(v.slice(2)),l=db.ag.filter(a=>a.c===v.slice(2)).sort((a,b)=>(b.d+b.h).localeCompare(a.d+a.h));
   h+=`${btn('Voltar','sairHist','','voltar','volta')}<h2>Histórico</h2><div class="card"><div class="info"><b>${esc(c.n)}</b>${detalhes(c)}<small>${l.filter(a=>a.ok).length} serviço(s) concluído(s)</small></div>${opcoes('h:'+c.id,`<div class="r">${btn('Agendar','agendar',c.id,'','plus')}${btn('Editar','edCl',c.id,'','edit')}</div>${zapCl(c)}`)}</div>`;
   h+=l.map(a=>cardAg(a,true)).join('')||vazio('cal','Ainda não há atendimentos.');
+ }else if(v==='dev'){
+  h+=btn('Voltar ao painel','painel','','voltar','volta')+'<h2>Quem está devendo</h2>'+(devendo().map(a=>cardAg(a)).join('')||vazio('ok','Ninguém está devendo.'));
  }else if(v==='pn'||v==='ano')h+=painel(v==='ano');
  else h+=`<div class="card"><b>Atualizar aplicativo</b><small>Use se uma novidade não aparecer. Precisa de internet e não apaga os seus dados.</small><div class="r">${btn('Atualizar agora','atualizar','','','volta')}</div></div><div class="card"><p>Os dados são sincronizados com a nuvem. Mesmo assim, exporte um backup de vez em quando.</p>${btn('Sair da conta','sair')}${btn('Exportar backup','exp','','p','disk')}<label>Restaurar backup<input type="file" id="imp" accept=".json"></label></div>`;
  $('#v').innerHTML=h;
@@ -286,11 +305,14 @@ function clienteNoMeio(a){
 function formAg(a={}){
  voltar=null;
  if(!db.cl.length)return formCl({},id=>formAg({...a,c:id}));
- form(a.id?'Editar agendamento':'Novo agendamento',sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('Cadastrar outro cliente','clAg','','','plus')+sel('Serviço','s',a.s,Object.keys(SERV).map(s=>[s,s]))+inp('Data','d',a.d||hoje(),'date')+inp('Hora','h',a.h,'time')+area('Descrição do serviço','desc',a.desc)+sel('Forma de pagamento','pg',a.pg||'',[['',a.id?'A definir':'O mesmo do cadastro'],...PG.map(p=>[p,p])]),x=>{
+ form(a.id?'Editar agendamento':'Novo agendamento',sel('Cliente','c',a.c,db.cl.map(c=>[c.id,c.n]))+btn('Cadastrar outro cliente','clAg','','','plus')+sel('Serviço','s',a.s,Object.keys(SERV).map(s=>[s,s]))+inp('Data','d',a.d||hoje(),'date')+inp('Hora','h',a.h,'time')+area('Descrição do serviço','desc',a.desc)+inp('Valor do serviço (R$)','val',a.val>0?(+a.val).toFixed(2).replace('.',','):a.val||'','text','')+sel('Pagamento recebido?','pago',a.pago&&a.pago!=='nao'?'sim':'nao',[['nao','Não, pendente'],['sim','Sim, pago']])+sel('Forma de pagamento','pg',a.pg||'',[['',a.id?'A definir':'O mesmo do cadastro'],...PG.map(p=>[p,p])]),x=>{
+  x.val=lerValor(x.val);
+  if(x.val===null)return alert('Confira o valor. Exemplo: 150,00');
+  x.pago=x.pago==='sim'&&x.val>0;x.pd=x.pago?a.pd||hoje():'';
   x.id=a.id||uid();x.ok=a.ok||false;x.pg=x.pg||cli(x.c).pg||'';
   if(!x.ok&&x.desc===tpDe(x.c))x.desc='';
   if(!x.ok&&db.ag.some(o=>o.id!==x.id&&!o.ok&&o.d===x.d&&Math.abs(min(o.h)-min(x.h))<60))return alert('Já existe um serviço a menos de 1 hora desse horário.');
-  if(upsert(db.ag,x))ver(aba.startsWith('h:')||aba==='ok'?aba:'ag');
+  if(upsert(db.ag,x))ver(aba.startsWith('h:')||aba==='ok'||aba==='dev'?aba:'ag');
  });
  const f=$('#v form');let padrao=tpDe(f.c.value);
  if(!f.desc.value)f.desc.value=padrao;
@@ -317,6 +339,8 @@ document.onclick=e=>{
  if(a==='anual'){ver('ano');scrollTo(0,0)}
  if(a==='painel')ver('pn');
  if(a==='atualizar')atualizarApp();
+ if(a==='pago'){const y=db.ag.find(o=>o.id===id);if(y)upsert(db.ag,{...y,pago:!y.pago,pd:y.pago?'':hoje()});ver(aba)}
+ if(a==='devedores'){ver('dev');scrollTo(0,0)}
  if(a==='hist'){if(!aba.startsWith('h:'))antes=aba;ver('h:'+id);scrollTo(0,0)}
  if(a==='agendar')formAg({c:id});
  if(a==='feito'){const c=db.cl.find(x=>x.id===id);upsert(db.cl,{...c,lt:'',ld:''});ver(aba)}
