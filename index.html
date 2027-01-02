@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>RIO GRANDE MASTER CLIMA</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b3b60">
 <style>
@@ -111,7 +111,13 @@ details.card.mini[open]>summary::after{content:'▴'}
 #v .mini:not([open]) .top{flex-direction:column;gap:4px}
 #v [data-nome]>.mini:not([open]) .info svg{display:none}
 #v [data-nome]>.mini:not([open]) .info>:not(b){font-size:.82rem;white-space:nowrap}
+html{touch-action:pan-x pan-y;overflow-x:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none}
+input,select,textarea{font-size:16px!important}
+#login{justify-content:center;justify-items:center;align-content:safe center;padding-top:calc(16px + env(safe-area-inset-top))}
+#login::before{position:static;display:block;width:min(85vw,360px,34vh);aspect-ratio:1;background-size:contain;-webkit-mask-image:radial-gradient(closest-side,#000 75%,transparent);mask-image:radial-gradient(closest-side,#000 75%,transparent);opacity:1}
 </style></head><body>
+<script>for(const e of ['gesturestart','gesturechange','gestureend'])document.addEventListener(e,v=>v.preventDefault(),{passive:false});</script>
 <div id="login"><form class="card"><b>Entrar</b><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="senha" type="password" required autocomplete="current-password"></label><button type="button" class="ver" aria-pressed="false" onclick="const i=this.form.senha,v=i.type==='password';i.type=v?'text':'password';this.textContent=v?'Ocultar senha':'Mostrar senha';this.setAttribute('aria-pressed',v)">Mostrar senha</button><button class="p">Entrar</button><small style="text-align:center">Versão 10</small><small id="msg">Conectando…</small></form></div>
 <header><button type="button" id="foto" aria-label="Escolher foto da empresa"></button><input type="file" id="arq" accept="image/*" hidden><div><h1>RIO GRANDE MASTER CLIMA</h1><p id="resumo"></p></div></header>
 <main id="v"></main>
